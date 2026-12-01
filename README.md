@@ -93,6 +93,14 @@ Each run: a maker locks USDC, a taker reserves part of it (`take` records the li
 
 The v1 run is why v2 exists: its first claim attempt failed because the fee was paid straight to a treasury account with no USDC trustline, which blocked the taker's settlement. v2 accrues fees in the escrow and pays them out with `withdraw_fees`, and the v1 trade settled once the treasury had a trustline.
 
+### First trade with an outside user
+
+On 2026-11-08 a buyer from outside the team took offer #10 (posted by a seller who is also outside the team) in guest mode from a phone, paid 13,240 sats from the in-browser signet wallet and received 10 USDC. The signet sats came from the team, since this is testnet. From `take` to `claim` it took 17 minutes. `scripts/traction.mjs` recounts this and every other trade straight from the contract.
+
+| Trade | Take | Signet block | Bitcoin tx | Stellar settlement |
+|---|---|---|---|---|
+| #11 (offer #10), 10 USDC for 13,240 sats | [`81fe3fec...84c37b`](https://stellar.expert/explorer/testnet/tx/81fe3fec8e4f07dbf7abc9012911616c0ae7f210b7af1016d90d7e3c6084c37b), 17:38 UTC | [329,979](https://mempool.space/signet/block/329979) | [`95597ae9...107389`](https://mempool.space/signet/tx/95597ae97888266a350eaad3708c472e1b9ffdb4da350ce7a85aabfc09107389) | [`12b9f752...9f3c9b`](https://stellar.expert/explorer/testnet/tx/12b9f752964550cd68885af21b9b2eea78eb96ca7f67a223d5b2406ef49f3c9b), 17:55 UTC |
+
 A demo offer with a real seller address is open on v2 (offer #2): pay it from any signet wallet, or with `scripts/signet-wallet.mjs pay-trade <wallet> <trade_id>`.
 
 ## Repository
