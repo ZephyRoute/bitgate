@@ -7,9 +7,10 @@ import { ActionButton, Notice, VsMarket } from "./components";
 import { ReadyGate } from "./Onboarding";
 import { offerState } from "./Market";
 import { go, useChain, useLang, usePoll, useWallet } from "./state";
+import { minWindowFor } from "../lib/offerSafety";
 
 const DUST_SATS = 546;
-const WINDOWS = [
+const WINDOWS: { secs: number; label: string }[] = [
   { secs: 3_600, label: "1h" },
   { secs: 7_200, label: "2h" },
   { secs: 21_600, label: "6h" },
@@ -31,6 +32,10 @@ export function CreateOffer() {
   const [confirmations, setConfirmations] = useState(1);
   const [windowSecs, setWindowSecs] = useState(7_200);
   const [bondBps, setBondBps] = useState(200);
+
+  // Only windows long enough for the confirmations chosen, so a buyer can always pay in time.
+  const windows = WINDOWS.filter((w) => w.secs >= minWindowFor(confirmations));
+  const payWindow = windows.some((w) => w.secs === windowSecs) ? windowSecs : windows[0].secs;
 
   const price = Number(priceIn || (oracle ? Math.round(oracle.usdPerBtc) : NaN));
   const amount = parseToken(amountIn);
@@ -170,8 +175,8 @@ export function CreateOffer() {
           </label>
           <label className="field">
             <span>{t("Ventana para pagar", "Time to pay")}</span>
-            <select value={windowSecs} onChange={(e) => setWindowSecs(Number(e.target.value))}>
-              {WINDOWS.map((w) => (
+            <select value={payWindow} onChange={(e) => setWindowSecs(Number(e.target.value))}>
+              {windows.map((w) => (
                 <option key={w.secs} value={w.secs}>
                   {w.label}
                 </option>
@@ -221,7 +226,7 @@ export function CreateOffer() {
                 satsPerToken: satsPerToken!,
                 minFill: minFill!,
                 minConfirmations: confirmations,
-                windowSecs,
+                windowSecs: payWindow,
                 bondBps,
               });
               commitGuestReceive(btcAddress);

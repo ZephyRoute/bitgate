@@ -1,5 +1,6 @@
 import { CONFIG } from "../config";
 import { fmtPct, fmtToken, fmtUsd, usdPerBtc } from "../lib/format";
+import { offerRisk } from "../lib/offerSafety";
 import { allOffers, allTrades, type Offer, type Trade } from "../lib/stellar";
 import { AccountLink, Badge, ExtLink, Notice, Spinner, Stat, VsMarket, errorText } from "./components";
 import { GuestButton } from "./Guest";
@@ -27,13 +28,15 @@ export function Market() {
   const trades = usePoll(allTrades, 20_000, []);
   const now = Math.floor(Date.now() / 1000);
 
-  const list = offers.data ?? [];
+  const all = offers.data ?? [];
+  // Only offers a buyer can take safely: USDC, with a window that fits the confirmations.
+  const list = all.filter((o) => offerRisk(o) === null);
   const tradeList = trades.data ?? [];
   const open = list.filter((o) => offerState(o) !== "closed");
   const locked = list.reduce((sum, o) => sum + o.remaining, 0n);
   const settled = tradeList.filter((tr) => tr.status === "Settled");
   const volume = settled.reduce((sum, tr) => sum + tr.amount, 0n);
-  const makerOf = new Map(list.map((o) => [o.id, o.maker]));
+  const makerOf = new Map(all.map((o) => [o.id, o.maker]));
   const mine = address
     ? tradeList.filter((tr) => tr.taker === address || makerOf.get(tr.offerId) === address)
     : [];
