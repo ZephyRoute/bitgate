@@ -3,7 +3,7 @@ resolver = "2"
 members = ["contracts/*"]
 
 [workspace.dependencies]
-soroban-sdk = "26"
+soroban-sdk = "30"
 # Writz's own Soroban client for bitcoin-spv (typed client, result and error
 # types, on-chain output parser). Release pending on crates.io, so it is pinned
 # to a commit of the Writz repository.
