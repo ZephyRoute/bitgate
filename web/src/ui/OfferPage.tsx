@@ -6,6 +6,7 @@ import { cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, t
 import { AccountLink, ActionButton, Badge, Countdown, ExtLink, Notice, Row, Spinner, VsMarket, errorText } from "./components";
 import { ShareOffer } from "./Guest";
 import { offerState } from "./Market";
+import { offerRisk } from "../lib/offerSafety";
 import { ReadyGate } from "./Onboarding";
 import { go, useChain, useLang, usePoll, useWallet } from "./state";
 
@@ -41,6 +42,7 @@ export function OfferPage({ id }: { id: bigint }) {
   const price = usdPerBtc(o.satsPerToken);
   const isMaker = address === o.maker;
   const rep = reputation.data;
+  const risk = offerRisk(o);
 
   return (
     <div className="page-grid">
@@ -150,7 +152,23 @@ export function OfferPage({ id }: { id: bigint }) {
           </>
         )}
         {state === "closed" && <Notice>{t("Esta oferta ya no acepta compras.", "This offer no longer accepts buys.")}</Notice>}
-        {state === "open" && !isMaker && <TakePanel offer={o} />}
+        {state === "open" && !isMaker && risk === "token" && (
+          <Notice kind="error">
+            {t(
+              "Esta oferta no vende USDC de Circle sino otro token. BitGate no permite reservarla.",
+              "This offer does not sell Circle USDC but another token. BitGate does not let you reserve it.",
+            )}
+          </Notice>
+        )}
+        {state === "open" && !isMaker && risk === "window" && (
+          <Notice kind="error">
+            {t(
+              `La ventana para pagar (${fmtDuration(o.windowSecs)}) es muy corta para ${o.minConfirmations} confirmaciones: el pago no alcanzaría a probarse y perderías los sats y el bono. BitGate no permite reservarla.`,
+              `The window to pay (${fmtDuration(o.windowSecs)}) is too short for ${o.minConfirmations} confirmations: the payment could not be proven in time and you would lose the sats and the bond. BitGate does not let you reserve it.`,
+            )}
+          </Notice>
+        )}
+        {state === "open" && !isMaker && risk === null && <TakePanel offer={o} />}
         {state === "open" && isMaker && (
           <Notice>{t("Esta es tu oferta. Compártela con compradores.", "This is your offer. Share it with buyers.")}</Notice>
         )}
