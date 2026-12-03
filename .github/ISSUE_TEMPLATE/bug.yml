@@ -1,0 +1,30 @@
+name: Bug
+description: Something in the app or the contract does not work as described
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "For a security vulnerability, do not open an issue: use **Security > Report a vulnerability** instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: links
+    attributes:
+      label: Offer, trade or transaction
+      description: Offer or trade number, Stellar transaction hash or signet txid, if any.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Web app (phone)
+        - Web app (desktop)
+        - Escrow contract
+        - Scripts
+    validations:
+      required: true
