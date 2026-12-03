@@ -6,7 +6,7 @@
     "wallet": "node signet-wallet.mjs"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "16.4.1",
+    "@stellar/stellar-sdk": "17.4.0",
     "bitcoinjs-lib": "7.0.5",
     "ecpair": "3.0.2",
     "tiny-secp256k1": "2.2.5"
