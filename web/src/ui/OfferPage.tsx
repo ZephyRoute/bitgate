@@ -9,6 +9,13 @@ import { offerState } from "./Market";
 import { ReadyGate } from "./Onboarding";
 import { go, useChain, useLang, usePoll, useWallet } from "./state";
 
+/**
+ * Blocks the light client may trail the signet tip before new reservations are refused.
+ * A payment the light client cannot see yet cannot be proven, so the trade would expire and the
+ * buyer would lose both the BTC and the bond.
+ */
+const MAX_LIGHT_CLIENT_LAG = 3;
+
 /** Satoshis owed for `amount`, rounded up exactly as the contract does. */
 function satsFor(offer: Offer, amount: bigint): number {
   return Number((amount * offer.satsPerToken + offer.unit - 1n) / offer.unit);
@@ -156,6 +163,9 @@ function TakePanel({ offer }: { offer: Offer }) {
   const { t } = useLang();
   const { address, refreshAccount } = useWallet();
   const fee = usePoll(getFeeBps, 0, []);
+  const { lightClientTip, signetTip } = useChain();
+  const lag = lightClientTip != null && signetTip != null ? signetTip - lightClientTip : null;
+  const lightClientStale = lag != null && lag > MAX_LIGHT_CLIENT_LAG;
   // Start at 10 USDC, kept within the offer's limits.
   const clamp = (v: bigint) => (v < offer.minFill ? offer.minFill : v > offer.remaining ? offer.remaining : v);
   const [input, setInput] = useState(() => fmtToken(clamp(10n * offer.unit)).replace(/,/g, ""));
@@ -204,9 +214,18 @@ function TakePanel({ offer }: { offer: Offer }) {
         </dl>
       )}
 
+      {lightClientStale && (
+        <Notice kind="warn">
+          {t(
+            `El light client va ${lag} bloques atrás de signet. Mientras no se ponga al día, un pago no se puede probar y la reserva vencería: perderías los sats y el bono. Las reservas nuevas están pausadas.`,
+            `The light client is ${lag} blocks behind signet. Until it catches up, a payment cannot be proven and the reservation would expire: you would lose the sats and the bond. New reservations are paused.`,
+          )}
+        </Notice>
+      )}
+
       <ReadyGate needUsdc={bond}>
         <ActionButton
-          disabled={!valid}
+          disabled={!valid || lightClientStale}
           onRun={async () => {
             const { tradeId } = await takeOffer(address!, offer.id, amount!);
             await refreshAccount();
