@@ -7,7 +7,7 @@ import { addressUtxos, broadcastTx } from "./esplora";
 /**
  * Guest mode: a Stellar testnet account and a Bitcoin signet wallet that live
  * only in this browser, so anyone can try BitGate from a link without
- * installing Freighter or a Bitcoin wallet. Test networks only: the keys sit
+ * installing Varial or a Bitcoin wallet. Test networks only: the keys sit
  * in localStorage and hold nothing of value.
  */
 
@@ -59,11 +59,12 @@ export function guestSigner(address: string): Keypair | null {
   return kp.publicKey() === address ? kp : null;
 }
 
-export type WalletMode = "freighter" | "guest";
+export type WalletMode = "varial" | "guest";
 
 export function savedWalletMode(): WalletMode | null {
   const m = load(MODE_KEY);
-  return m === "guest" || m === "freighter" ? m : null;
+  if (m === "freighter") return "varial"; // saved before the wallet was renamed
+  return m === "guest" || m === "varial" ? m : null;
 }
 
 export function saveWalletMode(mode: WalletMode | null): void {

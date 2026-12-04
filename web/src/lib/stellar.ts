@@ -13,7 +13,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import * as freighter from "@stellar/freighter-api";
+import * as varial from "@stellar/varial-sdk";
 import { CONFIG } from "../config";
 import { bytesToHex, hexToBytes } from "./bitcoin";
 import { guestSigner } from "./guest";
@@ -245,7 +245,7 @@ export interface Sent {
 }
 
 /**
- * Signs as `source` (in the browser for the guest account, with Freighter
+ * Signs as `source` (in the browser for the guest account, with Varial
  * otherwise), submits and waits for the result.
  */
 async function submit(tx: ReturnType<TransactionBuilder["build"]>, source: string): Promise<Sent> {
@@ -255,11 +255,11 @@ async function submit(tx: ReturnType<TransactionBuilder["build"]>, source: strin
     tx.sign(guest);
     final = tx;
   } else {
-    const signed = await freighter.signTransaction(tx.toXDR(), {
+    const signed = await varial.signTransaction(tx.toXDR(), {
       networkPassphrase: CONFIG.networkPassphrase,
       address: source,
     });
-    if (signed.error) throw new Error(signed.error.message ?? "Freighter refused to sign");
+    if (signed.error) throw new Error(signed.error.message ?? "Varial refused to sign");
     final = TransactionBuilder.fromXDR(signed.signedTxXdr, CONFIG.networkPassphrase);
   }
   const sent = await server.sendTransaction(final);
@@ -460,20 +460,20 @@ export async function reflectorBtcPrice(): Promise<OraclePrice | null> {
 // ── Wallet and USDC ─────────────────────────────────────────────────────────
 
 export async function connectWallet(): Promise<string> {
-  const connected = await freighter.isConnected();
-  if (!connected.isConnected) throw new Error("FreighterMissing");
-  const access = await freighter.requestAccess();
+  const connected = await varial.isConnected();
+  if (!connected.isConnected) throw new Error("VarialMissing");
+  const access = await varial.requestAccess();
   if (access.error) throw new Error(access.error.message ?? "Access refused");
-  const network = await freighter.getNetworkDetails();
+  const network = await varial.getNetworkDetails();
   if (network.networkPassphrase !== CONFIG.networkPassphrase) throw new Error("WrongNetwork");
   return access.address;
 }
 
 export async function knownWalletAddress(): Promise<string | null> {
   try {
-    const allowed = await freighter.isAllowed();
+    const allowed = await varial.isAllowed();
     if (!allowed.isAllowed) return null;
-    const { address } = await freighter.getAddress();
+    const { address } = await varial.getAddress();
     return address || null;
   } catch {
     return null;

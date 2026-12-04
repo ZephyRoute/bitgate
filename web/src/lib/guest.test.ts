@@ -1,6 +1,6 @@
 import { Address, OutScript, TEST_NETWORK, Transaction } from "@scure/btc-signer";
 import { Keypair } from "@stellar/stellar-sdk";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hexToBytes } from "./bitcoin";
 
 const broadcast = vi.fn<(hex: string) => Promise<string>>();
@@ -10,8 +10,17 @@ vi.mock("./esplora", () => ({
   broadcastTx: (hex: string) => broadcast(hex),
 }));
 
-const { commitGuestReceive, ensureGuestStellar, guestBtcAddress, guestBtcBalance, guestReceiveAddress, guestSigner, payFromGuest } =
-  await import("./guest");
+const {
+  commitGuestReceive,
+  ensureGuestStellar,
+  guestBtcAddress,
+  guestBtcBalance,
+  guestReceiveAddress,
+  guestSigner,
+  payFromGuest,
+  saveWalletMode,
+  savedWalletMode,
+} = await import("./guest");
 
 // A signet address that is not the guest's, to pay to.
 const MAKER = "tb1qxs8qnv50kswwe76nlmvq4rshpq6uxuyqkh9nqz";
@@ -84,5 +93,36 @@ describe("guest signet wallet", () => {
     );
     await expect(payFromGuest(MAKER, 2_500)).rejects.toThrow("InsufficientSignet");
     expect(broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe("saved wallet mode", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function withStorage(initial: Record<string, string>) {
+    const data = new Map(Object.entries(initial));
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    });
+    return data;
+  }
+
+  it("reads a mode saved before the wallet was renamed to Varial", () => {
+    withStorage({ "bitgate.wallet.mode": "freighter" });
+    expect(savedWalletMode()).toBe("varial");
+  });
+
+  it("round-trips the current modes and ignores unknown ones", () => {
+    const data = withStorage({});
+    saveWalletMode("varial");
+    expect(savedWalletMode()).toBe("varial");
+    saveWalletMode("guest");
+    expect(savedWalletMode()).toBe("guest");
+    saveWalletMode(null);
+    expect(savedWalletMode()).toBeNull();
+    data.set("bitgate.wallet.mode", "albedo");
+    expect(savedWalletMode()).toBeNull();
   });
 });

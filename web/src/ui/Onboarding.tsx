@@ -26,7 +26,7 @@ export function ReadyGate({ needUsdc, children }: { needUsdc: bigint; children: 
         <div className="gate-actions">
           <GuestButton />
           <button className="btn btn-ghost" onClick={connect} disabled={connecting}>
-            {t("Usar Freighter", "Use Freighter")}
+            {t("Usar Varial", "Use Varial")}
           </button>
         </div>
         {error && <Notice kind="error">{errorText(new Error(error), lang)}</Notice>}

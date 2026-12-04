@@ -119,7 +119,7 @@ function Header() {
           <>
             <GuestButton small />
             <button className="btn btn-ghost btn-sm" onClick={connect} disabled={connecting}>
-              Freighter
+              Varial
             </button>
           </>
         )}
