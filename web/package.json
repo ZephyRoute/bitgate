@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@scure/btc-signer": "2.4.1",
-    "@stellar/stellar-sdk": "16.4.1",
+    "@stellar/stellar-sdk": "17.4.0",
     "@stellar/varial-sdk": "7.0.0",
     "bech32": "2.0.0",
     "qrcode": "1.5.4",
