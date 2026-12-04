@@ -7,15 +7,9 @@ import { AccountLink, ActionButton, Badge, Countdown, ExtLink, Notice, Row, Spin
 import { ShareOffer } from "./Guest";
 import { offerState } from "./Market";
 import { offerRisk } from "../lib/offerSafety";
+import { isLightClientStale, lightClientLag } from "../lib/lightClient";
 import { ReadyGate } from "./Onboarding";
 import { go, useChain, useLang, usePoll, useWallet } from "./state";
-
-/**
- * Blocks the light client may trail the signet tip before new reservations are refused.
- * A payment the light client cannot see yet cannot be proven, so the trade would expire and the
- * buyer would lose both the BTC and the bond.
- */
-const MAX_LIGHT_CLIENT_LAG = 3;
 
 /** Satoshis owed for `amount`, rounded up exactly as the contract does. */
 function satsFor(offer: Offer, amount: bigint): number {
@@ -182,8 +176,8 @@ function TakePanel({ offer }: { offer: Offer }) {
   const { address, refreshAccount } = useWallet();
   const fee = usePoll(getFeeBps, 0, []);
   const { lightClientTip, signetTip } = useChain();
-  const lag = lightClientTip != null && signetTip != null ? signetTip - lightClientTip : null;
-  const lightClientStale = lag != null && lag > MAX_LIGHT_CLIENT_LAG;
+  const lag = lightClientLag(lightClientTip, signetTip);
+  const lightClientStale = isLightClientStale(lag);
   // Start at 10 USDC, kept within the offer's limits.
   const clamp = (v: bigint) => (v < offer.minFill ? offer.minFill : v > offer.remaining ? offer.remaining : v);
   const [input, setInput] = useState(() => fmtToken(clamp(10n * offer.unit)).replace(/,/g, ""));
