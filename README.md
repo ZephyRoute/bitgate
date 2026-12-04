@@ -110,7 +110,7 @@ contracts/bitgate-escrow/   Soroban contract (Rust, soroban-sdk 26)
   src/lib.rs                escrow: offers, reservations, claim, expiry, fees
   src/test.rs               tests against the deployed Writz WASM and real signet data
   fixtures/                 bitcoin_spv_testnet.wasm and the recorded proof
-web/                        React + Vite app (Freighter, @stellar/stellar-sdk)
+web/                        React + Vite app (Varial, @stellar/stellar-sdk)
   src/lib/proof.ts          Writz relayer client and the Esplora fallback
   src/lib/bitcoin.ts        signet addresses, witness stripping, txid, BIP21
   src/ui/TradePage.tsx      live trade tracker: pay, confirm, prove, release
@@ -126,7 +126,7 @@ cargo test -p bitgate-escrow
 cargo build --release --target wasm32v1-none -p bitgate-escrow
 ```
 
-Web app (Freighter on Testnet):
+Web app (Varial, formerly Freighter, on Testnet):
 
 ```bash
 cd web

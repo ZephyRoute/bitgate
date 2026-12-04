@@ -167,7 +167,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       setAddress(await connectWallet());
-      saveWalletMode("freighter");
+      saveWalletMode("varial");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
