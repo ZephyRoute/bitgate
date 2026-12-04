@@ -17,7 +17,7 @@ export function App() {
     <>
       <Header />
       <main>
-        {route.name !== "offer" && <LightClientNotice />}
+        {route.name !== "offer" && <LightClientNotice showExample={!(route.name === "trade" && route.id === 11n)} />}
         {route.name === "market" && <Market />}
         {route.name === "new" && <CreateOffer />}
         {route.name === "how" && <HowItWorks />}
@@ -39,7 +39,7 @@ export function App() {
  * Shown while the light client trails signet, so a visitor learns why reservations are paused
  * before opening an offer. The offer page shows its own, more detailed notice next to the button.
  */
-function LightClientNotice() {
+function LightClientNotice({ showExample }: { showExample: boolean }) {
   const { t } = useLang();
   const { lightClientTip, signetTip } = useChain();
   const lag = lightClientLag(lightClientTip, signetTip);
@@ -47,8 +47,14 @@ function LightClientNotice() {
   return (
     <Notice kind="warn">
       {t(
-        `Reservas pausadas: el light client va ${lag} bloques atrás de signet y un pago nuevo no se podría probar a tiempo. Puedes ver las ofertas y cancelar las tuyas; las reservas vuelven cuando se ponga al día.`,
-        `Reservations paused: the light client is ${lag} blocks behind signet, so a new payment could not be proven in time. You can browse offers and cancel your own; reservations resume once it catches up.`,
+        `Testnet: la instancia del light client de Writz que usa este escrow va ${lag} bloques atrás de signet, así que las reservas nuevas están pausadas para proteger a los compradores. Puedes ver las ofertas, y quien publicó una puede cancelarla. `,
+        `Testnet: the Writz light client instance this escrow uses is ${lag} blocks behind signet, so new reservations are paused to protect buyers. Offers can still be browsed, and makers can cancel their own. `,
+      )}
+      {showExample && (
+        <>
+          <a href="#/trade/11">{t("El trade #11", "Trade #11")}</a>
+          {t(" muestra un trade completo liquidado en este contrato.", " shows a full trade settled on this contract.")}
+        </>
       )}
     </Notice>
   );
