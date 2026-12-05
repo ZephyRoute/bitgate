@@ -10,7 +10,7 @@ const SATS_HELP = "https://t.me/jafetchv";
 const FAUCETS = ["https://signetfaucet.com", "https://alt.signetfaucet.com"];
 
 /** One click: a testnet account in this browser, funded and ready to trade. */
-export function GuestButton({ small = false }: { small?: boolean }) {
+export function GuestButton({ small = false, secondary = false }: { small?: boolean; secondary?: boolean }) {
   const { t } = useLang();
   const { connectGuest, connecting, setupStep } = useWallet();
   const label =
@@ -22,7 +22,11 @@ export function GuestButton({ small = false }: { small?: boolean }) {
           ? t("Cargando 10 USDC de prueba…", "Loading 10 test USDC…")
           : t("Probar sin wallet", "Try without a wallet");
   return (
-    <button className={`btn btn-primary ${small ? "btn-sm" : ""}`} onClick={connectGuest} disabled={connecting}>
+    <button
+      className={`btn ${secondary ? "btn-secondary" : "btn-primary"} ${small ? "btn-sm" : ""}`}
+      onClick={connectGuest}
+      disabled={connecting}
+    >
       {label}
     </button>
   );

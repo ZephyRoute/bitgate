@@ -5,7 +5,7 @@ import { fmtBtc, fmtDuration, fmtPct, fmtSats, fmtToken, fmtUsd, parseToken, usd
 import { cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, type Offer } from "../lib/stellar";
 import { AccountLink, ActionButton, Badge, Countdown, ExtLink, Notice, Row, Spinner, VsMarket, errorText } from "./components";
 import { ShareOffer } from "./Guest";
-import { offerState } from "./Market";
+import { hasLapsedReservation, offerState, takeableAmount } from "../lib/offerState";
 import { offerRisk } from "../lib/offerSafety";
 import { isLightClientStale, lightClientLag } from "../lib/lightClient";
 import { ReadyGate } from "./Onboarding";
@@ -31,7 +31,10 @@ export function OfferPage({ id }: { id: bigint }) {
   if (offer.error) return <Notice kind="error">{errorText(offer.error, lang)}</Notice>;
   if (!offer.data) return <Spinner />;
   const o = offer.data;
-  const state = offerState(o);
+  const state = offerState(o, active.data);
+  const lapsed = hasLapsedReservation(o, active.data);
+  // What a buyer can take now: a lapsed reservation's USDC returns to the offer on the next take.
+  const available = takeableAmount(o, active.data);
   const btcAddress = scriptToAddress(o.btcScript);
   const price = usdPerBtc(o.satsPerToken);
   const isMaker = address === o.maker;
@@ -51,21 +54,21 @@ export function OfferPage({ id }: { id: bigint }) {
         </div>
 
         <div className="big-price">
-          {fmtToken(o.remaining)} <span className="unit">USDC</span>
+          {fmtToken(available)} <span className="unit">USDC</span>
         </div>
         <p className="offer-cost">
           {state === "closed" ? (
             <>
               {fmtSats(Number(o.satsPerToken))} sats {t("por cada USDC", "per USDC")}
             </>
-          ) : o.minFill < o.remaining ? (
+          ) : o.minFill < available ? (
             <>
-              {t("por", "for")} {fmtSats(satsFor(o, o.remaining))} sats · {t("desde", "from")} {fmtSats(satsFor(o, o.minFill))} sats{" "}
+              {t("por", "for")} {fmtSats(satsFor(o, available))} sats · {t("desde", "from")} {fmtSats(satsFor(o, o.minFill))} sats{" "}
               ({t("compra mínima de", "minimum")} {fmtToken(o.minFill)} USDC)
             </>
           ) : (
             <>
-              {t("por", "for")} {fmtSats(satsFor(o, o.remaining))} sats
+              {t("por", "for")} {fmtSats(satsFor(o, available))} sats
             </>
           )}
         </p>
@@ -82,7 +85,7 @@ export function OfferPage({ id }: { id: bigint }) {
         {state === "open" && <ShareOffer offer={o} />}
 
         <dl className="facts">
-          <Row label={t("Disponible", "Available")}>{fmtToken(o.remaining)} USDC</Row>
+          <Row label={t("Disponible", "Available")}>{fmtToken(available)} USDC</Row>
           <Row label={t("Vendido", "Sold")}>{fmtToken(o.filled)} USDC</Row>
           <Row label={t("Compra mínima", "Minimum fill")}>{fmtToken(o.minFill)} USDC</Row>
           <Row label={t("Confirmaciones BTC", "BTC confirmations")}>{o.minConfirmations}</Row>
@@ -134,8 +137,8 @@ export function OfferPage({ id }: { id: bigint }) {
           <>
             <h2>{t("Reservada por otro comprador", "Reserved by another buyer")}</h2>
             <p>
-              {t("Trade", "Trade")} <a href={`#/trade/${active.data.id}`}>#{String(active.data.id)}</a>{" "}
-              {t("tiene la oferta por", "holds the offer for")} <Countdown deadline={active.data.deadline} />.
+              {t("El trade", "Trade")} <a href={`#/trade/${active.data.id}`}>#{String(active.data.id)}</a>{" "}
+              {t("la tiene reservada. Se libera en", "holds it. It frees up in")} <Countdown deadline={active.data.deadline} />.
             </p>
             <p className="muted small">
               {t(
@@ -162,7 +165,17 @@ export function OfferPage({ id }: { id: bigint }) {
             )}
           </Notice>
         )}
-        {state === "open" && !isMaker && risk === null && <TakePanel offer={o} />}
+        {state === "open" && !isMaker && risk === null && lapsed && active.data && (
+          <Notice>
+            {t(
+              `La reserva anterior (trade #${active.data.id}) venció sin pago. Al reservar, se cierra sola y su bono va al vendedor.`,
+              `The previous reservation (trade #${active.data.id}) ended unpaid. Reserving closes it automatically and its bond goes to the seller.`,
+            )}
+          </Notice>
+        )}
+        {state === "open" && !isMaker && risk === null && (
+          <TakePanel offer={{ ...o, remaining: available }} />
+        )}
         {state === "open" && isMaker && (
           <Notice>{t("Esta es tu oferta. Compártela con compradores.", "This is your offer. Share it with buyers.")}</Notice>
         )}
@@ -216,14 +229,25 @@ function TakePanel({ offer }: { offer: Offer }) {
           <Row label={t("Pagas en Bitcoin", "You pay on Bitcoin")}>
             <strong>{fmtSats(sats)} sats</strong> <span className="muted">({fmtBtc(sats)} BTC)</span>
           </Row>
-          <Row label={t("Bono ahora (se devuelve)", "Bond now (returned)")}>{fmtToken(bond)} USDC</Row>
+          <Row label={t("Bono ahora (vuelve si pagas a tiempo)", "Bond now (back if you pay in time)")}>{fmtToken(bond)} USDC</Row>
           <Row label={t("Comisión del protocolo", "Protocol fee")}>
             {fmtToken(feeAmount)} USDC <span className="muted">({fmtPct(feeBps)})</span>
           </Row>
           <Row label={t("Recibes al liquidar", "You receive on settlement")}>
-            <strong>{fmtToken(amount - feeAmount + bond)} USDC</strong>
+            <strong>{fmtToken(amount - feeAmount + bond)} USDC</strong>{" "}
+            <span className="muted small">
+              ({fmtToken(amount)} + {fmtToken(bond)} {t("de bono", "bond")} − {fmtToken(feeAmount)} {t("de comisión", "fee")})
+            </span>
           </Row>
         </dl>
+      )}
+      {valid && (
+        <p className="muted small">
+          {t(
+            `Si la ventana de ${fmtDuration(offer.windowSecs)} vence sin pago probado, el bono pasa al vendedor.`,
+            `If the ${fmtDuration(offer.windowSecs)} window ends without a proven payment, the bond goes to the seller.`,
+          )}
+        </p>
       )}
 
       {lightClientStale && (
@@ -235,19 +259,7 @@ function TakePanel({ offer }: { offer: Offer }) {
         </Notice>
       )}
 
-      <ReadyGate needUsdc={bond}>
-        <ActionButton
-          disabled={!valid || lightClientStale}
-          onRun={async () => {
-            const { tradeId } = await takeOffer(address!, offer.id, amount!);
-            await refreshAccount();
-            go(`/trade/${tradeId}`);
-          }}
-        >
-          {t("Reservar y obtener instrucciones de pago", "Reserve and get payment instructions")}
-        </ActionButton>
-      </ReadyGate>
-
+      <h3 className="mini-steps-title">{t("Qué pasa al reservar", "What happens when you reserve")}</h3>
       <ol className="mini-steps">
         <li>
           {t(
@@ -263,11 +275,31 @@ function TakePanel({ offer }: { offer: Offer }) {
         </li>
         <li>
           {t(
-            `Con ${offer.minConfirmations} confirmación(es), el light client de Writz lo prueba en Stellar y el escrow te libera el USDC y el bono.`,
-            `After ${offer.minConfirmations} confirmation(s), the Writz light client proves it on Stellar and the escrow releases the USDC and your bond.`,
+            `Con ${offer.minConfirmations} confirmación(es), el light client de Writz lo prueba en Stellar.`,
+            `After ${offer.minConfirmations} confirmation(s), the Writz light client proves it on Stellar.`,
+          )}
+        </li>
+        <li>
+          {t(
+            "Vuelves a la página del trade y pulsas \"Liberar\" antes de que termine el plazo: el escrow te entrega el USDC y el bono.",
+            "You come back to the trade page and press \"Release\" before time runs out: the escrow hands you the USDC and your bond.",
           )}
         </li>
       </ol>
+
+      <ReadyGate needUsdc={bond}>
+        <ActionButton
+          disabled={!valid || lightClientStale}
+          onRun={async () => {
+            const { tradeId } = await takeOffer(address!, offer.id, amount!);
+            await refreshAccount();
+            go(`/trade/${tradeId}`);
+          }}
+        >
+          {t("Reservar y obtener instrucciones de pago", "Reserve and get payment instructions")}
+        </ActionButton>
+      </ReadyGate>
+
     </>
   );
 }

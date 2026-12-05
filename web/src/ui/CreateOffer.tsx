@@ -5,7 +5,7 @@ import { commitGuestReceive, guestReceiveAddress } from "../lib/guest";
 import { allOffers, createOffer } from "../lib/stellar";
 import { ActionButton, Notice, VsMarket } from "./components";
 import { ReadyGate } from "./Onboarding";
-import { offerState } from "./Market";
+import { offerState } from "../lib/offerState";
 import { go, useChain, useLang, usePoll, useWallet } from "./state";
 import { minWindowFor } from "../lib/offerSafety";
 
