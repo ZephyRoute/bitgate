@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 640" width="920" height="640" role="img" aria-label="How a BitGate order settles">
+<title>How a BitGate order settles</title>
+<style>
+  .bg{fill:#ffffff}
+  .ink{fill:#15181d}
+  .muted{fill:#5b6470}
+  .box{fill:#ffffff;stroke:#c9ced6;stroke-width:1.2}
+  .key{fill:#fff6ea;stroke:#e8891c;stroke-width:1.6}
+  .zone{fill:#f6f4ef;stroke:none}
+  .line{stroke:#5b6470;stroke-width:1.4;fill:none}
+  .accent{stroke:#e8891c;stroke-width:1.8;fill:none}
+  .dash{stroke:#8a929c;stroke-width:1.2;stroke-dasharray:5 4;fill:none}
+  .arrow{fill:#5b6470}
+  .arrowA{fill:#e8891c}
+  .ok{fill:#eef7f0;stroke:#3f8f5a;stroke-width:1.4}
+  .warn{fill:#fff6ea;stroke:#e8891c;stroke-width:1.4}
+  .free{fill:#f3f4f6;stroke:#8a929c;stroke-width:1.4}
+  .okT{fill:#2f7448}.warnT{fill:#b5650c}.freeT{fill:#5b6470}
+  text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+  .t{font-size:14px;font-weight:600}
+  .h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .s{font-size:12px}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#0f1216}
+    .ink{fill:#e8eaed}
+    .muted{fill:#9aa3ad}
+    .box{fill:#171b21;stroke:#353c46}
+    .key{fill:#2a1f12;stroke:#e8891c}
+    .zone{fill:#151a20}
+    .line{stroke:#9aa3ad}
+    .dash{stroke:#6b737d}
+    .arrow{fill:#9aa3ad}
+    .ok{fill:#13241a;stroke:#4fae6f}.warn{fill:#2a1f12;stroke:#e8891c}.free{fill:#1b2027;stroke:#6b737d}
+    .okT{fill:#7fd09b}.warnT{fill:#f0a64a}.freeT{fill:#9aa3ad}
+  }
+</style>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker>
+  <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowA"/></marker>
+</defs>
+<rect class="bg" width="920" height="640" rx="12"/>
+<rect x="18" y="24" width="144" height="40" rx="9" class="box"/>
+<text x="90" y="49" class="t ink" text-anchor="middle">Seller</text>
+<path d="M90 64V616" class="dash"/>
+<rect x="228" y="24" width="144" height="40" rx="9" class="key"/>
+<text x="300" y="49" class="t ink" text-anchor="middle">BitGate escrow</text>
+<path d="M300 64V616" class="dash"/>
+<rect x="428" y="24" width="144" height="40" rx="9" class="box"/>
+<text x="500" y="49" class="t ink" text-anchor="middle">Buyer</text>
+<path d="M500 64V616" class="dash"/>
+<rect x="608" y="24" width="144" height="40" rx="9" class="box"/>
+<text x="680" y="49" class="t ink" text-anchor="middle">Bitcoin signet</text>
+<path d="M680 64V616" class="dash"/>
+<rect x="768" y="24" width="144" height="40" rx="9" class="box"/>
+<text x="840" y="49" class="t ink" text-anchor="middle">Writz light client</text>
+<path d="M840 64V616" class="dash"/>
+<path d="M94 110L296 110" class="line" marker-end="url(#a)"/><text x="195.0" y="102" class="s ink" text-anchor="middle">1. create_offer: locks USDC</text>
+<text x="195" y="127" class="s muted" text-anchor="middle">price in sats, BTC address, window, bond</text>
+<path d="M496 175L304 175" class="line" marker-end="url(#a)"/><text x="400.0" y="167" class="s ink" text-anchor="middle">2. take: reserves part + posts bond</text>
+<path d="M304 215L836 215" class="line" marker-end="url(#a)"/><text x="570.0" y="207" class="m ink" text-anchor="middle">get_best_tip</text><text x="570.0" y="232" class="s muted" text-anchor="middle">tip becomes the trade's height floor</text>
+<path d="M504 285L676 285" class="line" marker-end="url(#a)"/><text x="590.0" y="277" class="s ink" text-anchor="middle">3. pays BTC (BIP21 QR)</text>
+<path d="M684 330H836" class="dash" marker-end="url(#a)"/>
+<text x="760.0" y="322" class="s muted" text-anchor="middle">block headers</text>
+<path d="M496 390L304 390" class="line" marker-end="url(#a)"/><text x="400.0" y="382" class="s ink" text-anchor="middle">4. claim(proof): anyone can send it</text>
+<path d="M304 430L836 430" class="line" marker-end="url(#a)"/><text x="570.0" y="422" class="m ink" text-anchor="middle">verify_transaction</text><text x="570.0" y="447" class="s muted" text-anchor="middle">inclusion + confirmations</text>
+<rect x="180" y="458" width="240" height="70" rx="8" class="box"/>
+<text x="194" y="480" class="s ink" text-anchor="start">pays the seller's script, &gt;= sats due</text><text x="194" y="497" class="s ink" text-anchor="start">mined above the height floor</text><text x="194" y="514" class="s ink" text-anchor="start">txid never used before</text>
+<path d="M304 560L496 560" class="accent" marker-end="url(#o)"/><text x="400.0" y="552" class="s ink" text-anchor="middle">5. USDC (minus 0.3%) + bond</text>
+<rect x="20" y="586" width="880" height="34" rx="8" class="zone"/>
+<text x="36" y="608" class="s muted" text-anchor="start">If the buyer never pays: the window lapses, expire returns the USDC to the offer and the bond goes to the seller.</text>
+</svg>
