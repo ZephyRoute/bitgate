@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EsploraTx } from "./esplora";
-import { lateLapsedPayment, manualPaymentProblem, pickPayment } from "./payment";
+import { manualPaymentProblem, pickPayment, unclaimedFreshPayment } from "./payment";
 
 const SCRIPT = "0014aa";
 const trade = { id: 14n, satsDue: 1_250, btcHeightFloor: 333_748 };
@@ -80,17 +80,17 @@ describe("pickPayment reads the first output to the script, like the contract", 
   });
 });
 
-describe("lateLapsedPayment", () => {
-  const lapsed = { id: 12n, satsDue: 12_500, btcHeightFloor: 331_479 };
+describe("unclaimedFreshPayment", () => {
+  const tip = 331_479;
 
-  it("finds any unused payment above the lapsed trade's floor, whatever its size", async () => {
-    const p = await lateLapsedPayment([tx("late", 600, 331_480)], SCRIPT, lapsed, settled({}));
-    expect(p?.txid).toBe("late");
+  it("finds an unused payment above the current tip or in the mempool, whatever its size", async () => {
+    expect((await unclaimedFreshPayment([tx("late", 600, tip + 1)], SCRIPT, tip, settled({})))?.txid).toBe("late");
+    expect((await unclaimedFreshPayment([tx("mem", 600, null)], SCRIPT, tip, settled({})))?.txid).toBe("mem");
   });
 
-  it("ignores payments that settled a trade or predate the reservation", async () => {
-    const txs = [tx("used", 12_500, 331_490), tx("old", 12_500, 331_479)];
-    expect(await lateLapsedPayment(txs, SCRIPT, lapsed, settled({ used: 11n }))).toBeNull();
+  it("ignores payments that settled a trade or that a new trade's floor already excludes", async () => {
+    const txs = [tx("used", 12_500, tip + 5), tx("old", 12_500, tip)];
+    expect(await unclaimedFreshPayment(txs, SCRIPT, tip, settled({ used: 11n }))).toBeNull();
   });
 });
 

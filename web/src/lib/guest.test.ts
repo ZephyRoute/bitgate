@@ -109,10 +109,13 @@ describe("guest payments are sent at most once per trade", () => {
   it("returns the first payment on a second click instead of paying again", async () => {
     funded();
     const first = await payFromGuest(MAKER, 2_500, 10n);
+    status.mockResolvedValue({ confirmed: false }); // the network has it
     const second = await payFromGuest(MAKER, 2_500, 10n);
     expect(second).toBe(first);
     expect(broadcast).toHaveBeenCalledTimes(1);
-    expect(guestPaymentFor(10n)).toBe(first);
+    expect(guestPaymentFor(10n, MAKER, 2_500)).toBe(first);
+    // A record for another address or amount is not this trade's payment.
+    expect(guestPaymentFor(10n, MAKER, 2_501)).toBeNull();
   });
 
   it("keeps a payment the network saw even when the broadcast reply failed", async () => {
@@ -120,7 +123,7 @@ describe("guest payments are sent at most once per trade", () => {
     broadcast.mockRejectedValue(new Error("timeout"));
     status.mockResolvedValue({ confirmed: false });
     const txid = await payFromGuest(MAKER, 2_500, 11n);
-    expect(guestPaymentFor(11n)).toBe(txid);
+    expect(guestPaymentFor(11n, MAKER, 2_500)).toBe(txid);
     await payFromGuest(MAKER, 2_500, 11n);
     expect(broadcast).toHaveBeenCalledTimes(1);
   });
@@ -129,7 +132,18 @@ describe("guest payments are sent at most once per trade", () => {
     funded();
     broadcast.mockRejectedValue(new Error("Broadcast rejected"));
     await expect(payFromGuest(MAKER, 2_500, 12n)).rejects.toThrow("Broadcast rejected");
-    expect(guestPaymentFor(12n)).toBeNull();
+    expect(guestPaymentFor(12n, MAKER, 2_500)).toBeNull();
+  });
+
+  it("sends the same signed transaction again when the network lost it", async () => {
+    funded();
+    const txid = await payFromGuest(MAKER, 2_500, 13n);
+    const firstHex = broadcast.mock.calls[0][0];
+    // The payment was remembered but no backend knows it any more.
+    status.mockRejectedValue(new Error("not found"));
+    expect(await payFromGuest(MAKER, 2_500, 13n)).toBe(txid);
+    expect(broadcast).toHaveBeenCalledTimes(2);
+    expect(broadcast.mock.calls[1][0]).toBe(firstHex);
   });
 });
 

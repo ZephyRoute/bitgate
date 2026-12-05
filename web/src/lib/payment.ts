@@ -48,18 +48,20 @@ export async function pickPayment(
 }
 
 /**
- * An unused payment to `script` mined above the floor of a reservation that lapsed, or still in the
- * mempool. Someone may have paid that trade late; the next trade's floor is lower than this payment,
- * so the escrow would accept it for the next trade too. Until it is settled or understood, nobody
- * should reserve the offer: the new buyer could see someone else's payment as their own.
+ * An unused payment to `script` that a reservation made now would accept: still in the mempool, or
+ * mined above `lightClientTip` (the height floor a new trade gets). It can be a late payment for a
+ * reservation that lapsed, whether or not someone already called `expire`, or a stray deposit.
+ * Until it is settled or understood, nobody should reserve the offer: the new buyer could see
+ * someone else's payment as their own. Older payments fall below the new floor and do not count.
  */
-export async function lateLapsedPayment(
+export async function unclaimedFreshPayment(
   txs: EsploraTx[],
   script: string,
-  lapsed: PaymentTarget,
+  lightClientTip: number,
   settledBy: SettledBy,
 ): Promise<Payment | null> {
-  return pickPayment(txs, script, { ...lapsed, satsDue: 1 }, settledBy);
+  // No trade has id 0, so any payment that settled a trade is skipped.
+  return pickPayment(txs, script, { id: 0n, satsDue: 1, btcHeightFloor: lightClientTip }, settledBy);
 }
 
 /** Why a payment the user names cannot settle `trade`, as an error name the UI knows, or null. */

@@ -1,6 +1,7 @@
 import { Keypair } from "@stellar/stellar-sdk";
 import { TEST_NETWORK, p2wpkh, selectUTXO } from "@scure/btc-signer";
 import { pubECDSA, randomPrivateKeyBytes } from "@scure/btc-signer/utils.js";
+import { CONFIG } from "../config";
 import { bytesToHex, hexToBytes } from "./bitcoin";
 import { addressUtxos, broadcastTx, txStatus } from "./esplora";
 
@@ -156,18 +157,40 @@ export async function guestBtcBalance(): Promise<number> {
 /** Rough fee for a one-input, two-output P2WPKH payment, for display. */
 export const GUEST_FEE_ESTIMATE = 141 * Number(FEE_RATE);
 
-const PAID_PREFIX = "bitgate.guest.paid.";
-const memoryPaid = new Map<string, string>();
-
-/** The txid this browser already sent for a trade from the guest wallet, if any. */
-export function guestPaymentFor(tradeId: bigint): string | null {
-  return memoryPaid.get(String(tradeId)) ?? load(PAID_PREFIX + tradeId);
+/** A payment this browser sent for a trade: enough to recognise it and to send it again. */
+interface SentPayment {
+  txid: string;
+  to: string;
+  sats: number;
+  hex: string;
 }
 
-function rememberPayment(tradeId: bigint, txid: string | null): void {
-  if (txid) memoryPaid.set(String(tradeId), txid);
-  else memoryPaid.delete(String(tradeId));
-  store(PAID_PREFIX + tradeId, txid);
+// Keyed by escrow and trade: a new escrow starts its trade ids again from 1.
+const paidKey = (tradeId: bigint) => `bitgate.guest.paid.${CONFIG.escrowId}.${tradeId}`;
+const memoryPaid = new Map<string, SentPayment>();
+
+function sentPayment(tradeId: bigint, to: string, sats: number): SentPayment | null {
+  let p: SentPayment | null = memoryPaid.get(paidKey(tradeId)) ?? null;
+  if (!p) {
+    try {
+      p = JSON.parse(load(paidKey(tradeId)) ?? "null") as SentPayment | null;
+    } catch {
+      p = null;
+    }
+  }
+  // A record for another address or amount is not this trade's payment.
+  return p && p.to === to && p.sats === sats ? p : null;
+}
+
+/** The txid this browser already sent from the guest wallet to `to` for this trade, if any. */
+export function guestPaymentFor(tradeId: bigint, to: string, sats: number): string | null {
+  return sentPayment(tradeId, to, sats)?.txid ?? null;
+}
+
+function rememberPayment(tradeId: bigint, p: SentPayment | null): void {
+  if (p) memoryPaid.set(paidKey(tradeId), p);
+  else memoryPaid.delete(paidKey(tradeId));
+  store(paidKey(tradeId), p ? JSON.stringify(p) : null);
 }
 
 /** True when an Esplora backend knows the transaction, in the mempool or in a block. */
@@ -186,8 +209,13 @@ async function txKnown(txid: string): Promise<boolean> {
  * second click or a page reload returns the same payment instead of sending another one.
  */
 export async function payFromGuest(to: string, sats: number, tradeId: bigint): Promise<string> {
-  const prior = guestPaymentFor(tradeId);
-  if (prior) return prior;
+  const prior = sentPayment(tradeId, to, sats);
+  if (prior) {
+    // The tab may have closed mid-broadcast, or the mempool dropped it: send the same signed
+    // transaction again. It is the same payment, so this can never pay twice.
+    if (!(await txKnown(prior.txid))) await broadcastTx(prior.hex).catch(() => undefined);
+    return prior.txid;
+  }
   const wallets = allSignetKeys();
   const address = wallets[0].address;
   const lists = await Promise.all(wallets.map((w) => addressUtxos(w.address)));
@@ -215,7 +243,7 @@ export async function payFromGuest(to: string, sats: number, tradeId: bigint): P
   }
   selected.tx.finalize();
   const txid = selected.tx.id;
-  rememberPayment(tradeId, txid);
+  rememberPayment(tradeId, { txid, to, sats, hex: selected.tx.hex });
   try {
     await broadcastTx(selected.tx.hex);
   } catch (e) {

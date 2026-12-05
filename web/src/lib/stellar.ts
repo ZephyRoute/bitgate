@@ -16,6 +16,7 @@ import {
 } from "@stellar/stellar-sdk";
 import * as varial from "@stellar/varial-sdk";
 import { CONFIG } from "../config";
+import { chainNow } from "./clock";
 import { bytesToHex, hexToBytes } from "./bitcoin";
 import { guestSigner } from "./guest";
 import type { SorobanProofArgs } from "./proof";
@@ -280,11 +281,23 @@ async function submit(tx: ReturnType<TransactionBuilder["build"]>, source: strin
   // Keep asking until the transaction lands or can no longer land: every transaction here is
   // built with a 180 s time bound, so "not found" before that only means "not yet". Giving up
   // earlier would report a failure that did not happen, and a retry would lock USDC twice.
-  const giveUpAt = Date.now() + (TX_TIMEOUT_SECS + 15) * 1000;
-  let done = await server.pollTransaction(sent.hash, { attempts: 40 });
-  while (done.status === rpc.Api.GetTransactionStatus.NOT_FOUND && Date.now() < giveUpAt) {
-    done = await server.pollTransaction(sent.hash, { attempts: 10 });
+  // The deadline is the transaction's own upper time bound, compared on the ledger clock; a
+  // computer clock that runs fast must not end the wait early. RPC hiccups inside the wait are
+  // retried until then instead of being reported as a failed transaction.
+  const maxTime = Number("timeBounds" in final ? (final.timeBounds?.maxTime ?? 0) : 0);
+  const giveUpAt = (maxTime > 0 ? maxTime : chainNow() + TX_TIMEOUT_SECS) + 15;
+  const poll = async (attempts: number) => {
+    try {
+      return await server.pollTransaction(sent.hash, { attempts });
+    } catch {
+      return null;
+    }
+  };
+  let done = await poll(40);
+  while ((done == null || done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) && chainNow() < giveUpAt) {
+    done = await poll(10);
   }
+  if (done == null) throw new Error(`Transaction status unknown: ${sent.hash}`);
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     throw new Error(`Transaction failed: ${done.status}`);
   }
@@ -302,7 +315,7 @@ async function invokeEscrow(source: string, method: string, args: xdr.ScVal[]): 
       networkPassphrase: CONFIG.networkPassphrase,
     })
       .addOperation(new Contract(CONFIG.escrowId).call(method, ...args))
-      .setTimeout(TX_TIMEOUT_SECS)
+      .setTimebounds(0, chainNow() + TX_TIMEOUT_SECS)
       .build();
     // Simulation first: a contract error surfaces here, before the wallet opens.
     const prepared = await server.prepareTransaction(tx);
@@ -379,16 +392,42 @@ export async function escrowSpv(): Promise<string> {
 }
 
 /** Every offer, newest first. Fine for a testnet market of a few hundred. */
+/**
+ * Runs `fn` over `items` with at most `limit` calls in flight, retrying each one twice. The
+ * shared-address check fails closed on any error, so one rate-limited read of the public RPC
+ * should not block every reservation.
+ */
+async function mapReliably<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          out[i] = await fn(items[i]);
+          break;
+        } catch (e) {
+          if (attempt >= 2) throw e;
+          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 export async function allOffers(): Promise<Offer[]> {
   const n = await offerCount();
   const ids = Array.from({ length: n }, (_, i) => n - i);
-  return Promise.all(ids.map((id) => getOffer(id)));
+  return mapReliably(ids, 6, (id) => getOffer(id));
 }
 
 export async function allTrades(): Promise<Trade[]> {
   const n = await tradeCount();
   const ids = Array.from({ length: n }, (_, i) => n - i);
-  return Promise.all(ids.map((id) => getTrade(id)));
+  return mapReliably(ids, 6, (id) => getTrade(id));
 }
 
 /** Simulates `claim`: what the escrow would answer to this proof right now. */
@@ -558,7 +597,7 @@ export async function addUsdcTrustline(address: string): Promise<string> {
   const account = await horizon.loadAccount(address);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: CONFIG.networkPassphrase })
     .addOperation(Operation.changeTrust({ asset: USDC }))
-    .setTimeout(TX_TIMEOUT_SECS)
+    .setTimebounds(0, chainNow() + TX_TIMEOUT_SECS)
     .build();
   return (await submit(tx, address)).hash;
 }
@@ -583,7 +622,7 @@ export async function buyTestUsdc(address: string, usdc: number): Promise<string
         ),
       }),
     )
-    .setTimeout(TX_TIMEOUT_SECS)
+    .setTimebounds(0, chainNow() + TX_TIMEOUT_SECS)
     .build();
   return (await submit(tx, address)).hash;
 }
