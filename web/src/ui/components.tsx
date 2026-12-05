@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CONFIG } from "../config";
 import { atMarket, fmtDuration, fmtPremium, shortAddr } from "../lib/format";
 import { ContractError } from "../lib/stellar";
@@ -237,8 +237,18 @@ export function Step({
   title: string;
   children?: ReactNode;
 }) {
+  // Animate only when the state changes while the page is open, not on load.
+  const prev = useRef(state);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (prev.current === state) return;
+    prev.current = state;
+    setChanged(true);
+    const timer = setTimeout(() => setChanged(false), 700);
+    return () => clearTimeout(timer);
+  }, [state]);
   return (
-    <li className={`step step-${state}`}>
+    <li className={`step step-${state}${changed ? " step-changed" : ""}`}>
       <span className="step-dot">{state === "done" ? "✓" : state === "fail" ? "!" : index}</span>
       <div className="step-body">
         <div className="step-title">{title}</div>

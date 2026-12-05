@@ -113,8 +113,8 @@ export function HowItWorks() {
         <li>
           <strong>{t("La clave de administrador de BitGate.", "The BitGate admin key.")}</strong>{" "}
           {t(
-            "No puede tocar el USDC bloqueado ni cancelar ofertas, y el contrato no se puede actualizar. Pero elige qué light client usa el contrato, así que una clave comprometida podría aprobar pagos falsos.",
-            "It cannot touch locked USDC or cancel offers, and the contract cannot be upgraded. But it chooses which light client the contract uses, so a compromised key could approve fake payments.",
+            "No puede tocar el USDC bloqueado ni cancelar ofertas, y el contrato no se puede actualizar. Sí puede cambiar la comisión (máximo 1%), y el cambio aplica a los trades que se liquiden después, incluidos los ya reservados. Y elige qué light client usa el contrato, así que una clave comprometida podría aprobar pagos falsos.",
+            "It cannot touch locked USDC or cancel offers, and the contract cannot be upgraded. It can change the fee (1% at most), and the change applies to trades settled afterwards, including ones already reserved. And it chooses which light client the contract uses, so a compromised key could approve fake payments.",
           )}
         </li>
       </ul>

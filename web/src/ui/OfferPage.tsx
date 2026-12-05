@@ -229,7 +229,7 @@ function TakePanel({ offer }: { offer: Offer }) {
           <Row label={t("Pagas en Bitcoin", "You pay on Bitcoin")}>
             <strong>{fmtSats(sats)} sats</strong> <span className="muted">({fmtBtc(sats)} BTC)</span>
           </Row>
-          <Row label={t("Bono ahora (vuelve si pagas a tiempo)", "Bond now (back if you pay in time)")}>{fmtToken(bond)} USDC</Row>
+          <Row label={t("Bono ahora (vuelve si liberas a tiempo)", "Bond now (back if you release in time)")}>{fmtToken(bond)} USDC</Row>
           <Row label={t("Comisión del protocolo", "Protocol fee")}>
             {fmtToken(feeAmount)} USDC <span className="muted">({fmtPct(feeBps)})</span>
           </Row>
@@ -244,8 +244,8 @@ function TakePanel({ offer }: { offer: Offer }) {
       {valid && (
         <p className="muted small">
           {t(
-            `Si la ventana de ${fmtDuration(offer.windowSecs)} vence sin pago probado, el bono pasa al vendedor.`,
-            `If the ${fmtDuration(offer.windowSecs)} window ends without a proven payment, the bond goes to the seller.`,
+            `Si la ventana de ${fmtDuration(offer.windowSecs)} termina antes de que pulses Liberar, el vendedor se queda con el bono y con los sats que hayas enviado. La comisión es la vigente al liberar (máximo 1%).`,
+            `If the ${fmtDuration(offer.windowSecs)} window ends before you press Release, the seller keeps the bond and any sats you sent. The fee is the one in force at release (1% at most).`,
           )}
         </p>
       )}

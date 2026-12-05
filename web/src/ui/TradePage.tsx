@@ -288,7 +288,9 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   const stepPay: StepState = payment ? "done" : expired ? "fail" : "active";
   const stepConfirm: StepState = !payment ? "todo" : deepEnough ? "done" : "active";
   const stepProof: StepState = !deepEnough ? "todo" : verified ? "done" : proofError ? "fail" : "active";
-  const stepClaim: StepState = !verified ? "todo" : claimHash ? "done" : "active";
+  // claim is rejected after the deadline, so a release that did not happen in time has failed.
+  const stepClaim: StepState = claimHash ? "done" : expired ? "fail" : !verified ? "todo" : "active";
+  const mayHavePaid = role === "buyer" || role === "unknown";
 
   return (
     <>
@@ -312,12 +314,17 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
           )}
         </Notice>
       )}
-      {expired && !verified && (
+      {expired && !claimHash && (
         <Notice kind="warn">
-          {t(
-            "La ventana venció. Cualquiera puede cerrar el trade: el USDC vuelve a la oferta y el bono al vendedor.",
-            "The window has ended. Anyone can close the trade: the USDC returns to the offer and the bond to the seller.",
-          )}
+          {payment && mayHavePaid
+            ? t(
+                "El plazo terminó antes de liberar. El contrato ya no acepta este pago: los sats quedaron en la dirección del vendedor y el bono pasa al vendedor. Solo el vendedor puede devolverte los sats.",
+                "The window ended before release. The contract no longer accepts this payment: the sats are at the seller's address and the bond goes to the seller. Only the seller can return the sats.",
+              )
+            : t(
+                "La ventana venció. Cualquiera puede cerrar el trade: el USDC vuelve a la oferta y el bono al vendedor.",
+                "The window has ended. Anyone can close the trade: the USDC returns to the offer and the bond to the seller.",
+              )}
           {address && (
             <div className="notice-action">
               <ActionButton kind="secondary" onRun={() => expireTrade(address, trade.id).then(onChange)}>
@@ -474,7 +481,7 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               )}
             </p>
           )}
-          {verified && !claimHash && (
+          {verified && !claimHash && !expired && (
             <>
               {address ? (
                 <ActionButton
@@ -483,7 +490,7 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
                     onChange();
                   }}
                 >
-                  {t("Enviar prueba y liberar", "Submit proof and release")}{" "}
+                  {t("Liberar", "Release")}{" "}
                   {fmtToken(trade.amount - (trade.amount * BigInt(feeBps.data ?? 0)) / 10_000n + trade.bond)} USDC
                 </ActionButton>
               ) : (
