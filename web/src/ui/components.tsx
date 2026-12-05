@@ -76,11 +76,10 @@ const ERROR_TEXT: Record<string, [string, string]> = {
   HeaderNotFound: ["El bloque no está en el light client.", "The block is not in the light client."],
   MerkleProofInvalid: ["La prueba Merkle no es válida.", "The Merkle proof is invalid."],
   NotOnBestChain: ["El bloque quedó huérfano.", "The block was orphaned."],
-  VarialMissing: [
-    "Instala la extensión Varial (antes Freighter) desde varialwallet.com y vuelve a intentar.",
-    "Install the Varial extension (formerly Freighter) from varialwallet.com and try again.",
+  WrongNetwork: [
+    "Tu wallet está en otra red. Cámbiala a Testnet y vuelve a conectar.",
+    "Your wallet is on another network. Switch it to Testnet and connect again.",
   ],
-  WrongNetwork: ["Cambia Varial a Testnet.", "Switch Varial to Testnet."],
 };
 
 export function errorText(e: unknown, lang: Lang): string {

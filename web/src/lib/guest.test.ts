@@ -109,15 +109,17 @@ describe("saved wallet mode", () => {
     return data;
   }
 
-  it("reads a mode saved before the wallet was renamed to Varial", () => {
+  it("reads modes saved before the app moved to Stellar Wallets Kit", () => {
     withStorage({ "bitgate.wallet.mode": "freighter" });
-    expect(savedWalletMode()).toBe("varial");
+    expect(savedWalletMode()).toBe("wallet");
+    withStorage({ "bitgate.wallet.mode": "varial" });
+    expect(savedWalletMode()).toBe("wallet");
   });
 
   it("round-trips the current modes and ignores unknown ones", () => {
     const data = withStorage({});
-    saveWalletMode("varial");
-    expect(savedWalletMode()).toBe("varial");
+    saveWalletMode("wallet");
+    expect(savedWalletMode()).toBe("wallet");
     saveWalletMode("guest");
     expect(savedWalletMode()).toBe("guest");
     saveWalletMode(null);

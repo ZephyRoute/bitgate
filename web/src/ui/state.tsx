@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { tipHeight } from "../lib/esplora";
 import { ensureGuestStellar, guestSigner, savedWalletMode, saveWalletMode } from "../lib/guest";
+import { disconnectStellarWallet } from "../lib/wallets";
 import {
   accountState,
   addUsdcTrustline,
@@ -167,9 +168,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       setAddress(await connectWallet());
-      saveWalletMode("varial");
+      saveWalletMode("wallet");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      if (message !== "WalletCancelled") setError(message);
     } finally {
       setConnecting(false);
     }
@@ -209,6 +211,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     saveWalletMode(null);
+    disconnectStellarWallet();
     setAddress(null);
     setAccount(null);
   }, []);
