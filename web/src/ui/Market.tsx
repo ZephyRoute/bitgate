@@ -3,7 +3,7 @@ import { fmtPct, fmtSats, fmtToken, fmtUsd, shortAddr, usdPerBtc } from "../lib/
 import { offerRisk } from "../lib/offerSafety";
 import { offerState, takeableAmount } from "../lib/offerState";
 import { allOffers, allTrades, type Offer, type Trade } from "../lib/stellar";
-import { AccountLink, Badge, ExtLink, Notice, Spinner, Stat, VsMarket, errorText } from "./components";
+import { Badge, ExtLink, Notice, Spinner, Stat, VsMarket, errorText } from "./components";
 import { GuestButton } from "./Guest";
 import { useChain, useLang, usePoll, useWallet } from "./state";
 
@@ -255,13 +255,21 @@ function TradeTable({ trades, now }: { trades: Trade[]; now: number }) {
   const { t } = useLang();
   return (
     <div className="table-wrap">
-      <table>
+      <table className="trades-table">
+        <colgroup>
+          <col className="c-id" />
+          <col className="c-id" />
+          <col className="c-num" />
+          <col className="c-num" />
+          <col />
+          <col className="c-status" />
+        </colgroup>
         <thead>
           <tr>
             <th>Trade</th>
             <th>{t("Oferta", "Offer")}</th>
-            <th>USDC</th>
-            <th>BTC</th>
+            <th className="num">USDC</th>
+            <th className="num">BTC</th>
             <th>{t("Comprador", "Buyer")}</th>
             <th>{t("Estado", "Status")}</th>
           </tr>
@@ -274,9 +282,11 @@ function TradeTable({ trades, now }: { trades: Trade[]; now: number }) {
               </td>
               <td>#{String(tr.offerId)}</td>
               <td className="num">{fmtToken(tr.amount)}</td>
-              <td className="num">{(tr.satsPaid ?? tr.satsDue).toLocaleString("en-US")} sats</td>
+              <td className="num">{fmtSats(tr.satsPaid ?? tr.satsDue)} sats</td>
               <td>
-                <AccountLink address={tr.taker} />
+                <span className="mono muted" title={tr.taker}>
+                  {shortAddr(tr.taker)}
+                </span>
               </td>
               <td>
                 <TradeStatusBadge trade={tr} now={now} />
