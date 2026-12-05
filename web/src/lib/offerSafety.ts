@@ -57,10 +57,13 @@ export function offerRisk(offer: RiskInput, all: readonly RiskInput[] = []): Off
   if (offer.token !== CONFIG.usdcId) return "token";
   if (offer.windowSecs < minWindowFor(offer.minConfirmations)) return "window";
   if (offer.btcScript != null && scriptToAddress(offer.btcScript) == null) return "script";
-  if (offer.btcScript != null) {
-    const script = offer.btcScript.toLowerCase();
-    const shared = all.some((o) => o.id !== offer.id && o.btcScript?.toLowerCase() === script && isLive(o));
-    if (shared) return "shared";
-  }
+  if (sharesScript(offer, all)) return "shared";
   return null;
+}
+
+/** True when another live offer in `all` receives at the same script as `offer`. */
+export function sharesScript(offer: RiskInput, all: readonly RiskInput[]): boolean {
+  if (offer.btcScript == null) return false;
+  const script = offer.btcScript.toLowerCase();
+  return all.some((o) => o.id !== offer.id && o.btcScript?.toLowerCase() === script && isLive(o));
 }

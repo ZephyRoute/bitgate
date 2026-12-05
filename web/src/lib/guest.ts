@@ -179,7 +179,11 @@ function sentPayment(tradeId: bigint, to: string, sats: number): SentPayment | n
     }
   }
   // A record for another address or amount is not this trade's payment.
-  return p && p.to === to && p.sats === sats ? p : null;
+  if (p && p.to === to && p.sats === sats) return p;
+  // Records written before they carried the escrow, address and amount hold only a txid. Kept so a
+  // buyer who paid before the update is not offered to pay again; there is no hex to resend.
+  const legacy = load(`bitgate.guest.paid.${tradeId}`);
+  return legacy && /^[0-9a-f]{64}$/.test(legacy) ? { txid: legacy, to, sats, hex: "" } : null;
 }
 
 /** The txid this browser already sent from the guest wallet to `to` for this trade, if any. */
@@ -204,18 +208,39 @@ async function txKnown(txid: string): Promise<boolean> {
 }
 
 /**
+ * Checks a payment this browser remembers for the trade against the network. Returns its txid when
+ * the network has it, after sending the same signed transaction again if the network lost it (the
+ * tab closed mid-broadcast, or the mempool dropped it): the same payment, so it can never pay twice.
+ * Returns null, and forgets the record, when it cannot be sent any more (its coins were spent
+ * elsewhere), so the buyer can pay again. Returns undefined when nothing is remembered.
+ */
+export async function resumeGuestPayment(to: string, sats: number, tradeId: bigint): Promise<string | null | undefined> {
+  const prior = sentPayment(tradeId, to, sats);
+  if (!prior) return undefined;
+  if (await txKnown(prior.txid)) return prior.txid;
+  if (prior.hex) {
+    try {
+      await broadcastTx(prior.hex);
+      return prior.txid;
+    } catch {
+      if (await txKnown(prior.txid)) return prior.txid;
+    }
+  } else {
+    // A legacy record without the transaction: keep it, and keep the buyer from paying twice.
+    return prior.txid;
+  }
+  rememberPayment(tradeId, null);
+  return null;
+}
+
+/**
  * Pays `sats` to `to` from the guest wallet for `tradeId` and returns the txid. Pays at most once per
  * trade: the txid is computed and remembered before the broadcast, so a slow or failed reply, a
  * second click or a page reload returns the same payment instead of sending another one.
  */
 export async function payFromGuest(to: string, sats: number, tradeId: bigint): Promise<string> {
-  const prior = sentPayment(tradeId, to, sats);
-  if (prior) {
-    // The tab may have closed mid-broadcast, or the mempool dropped it: send the same signed
-    // transaction again. It is the same payment, so this can never pay twice.
-    if (!(await txKnown(prior.txid))) await broadcastTx(prior.hex).catch(() => undefined);
-    return prior.txid;
-  }
+  const resumed = await resumeGuestPayment(to, sats, tradeId);
+  if (resumed) return resumed;
   const wallets = allSignetKeys();
   const address = wallets[0].address;
   const lists = await Promise.all(wallets.map((w) => addressUtxos(w.address)));

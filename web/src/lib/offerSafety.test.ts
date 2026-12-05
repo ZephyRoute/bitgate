@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../config";
-import { minWindowFor, offerRisk } from "./offerSafety";
+import { minWindowFor, offerRisk, sharesScript } from "./offerSafety";
 
 const usdcOffer = { token: CONFIG.usdcId, minConfirmations: 1, windowSecs: 7_200 };
 
@@ -51,6 +51,13 @@ describe("offerRisk on the seller's script", () => {
     // Offer #15 on testnet: cancelled, with trade #14 still pending. Its trade can be settled.
     const cancelledReserved = { ...live, id: 2n, cancelled: true, remaining: 0n, activeTrade: 5n };
     expect(offerRisk(live, [live, cancelledReserved])).toBe("shared");
+  });
+
+  it("reports a shared script on its own, even when another risk comes first", () => {
+    const shortWindow = { ...live, windowSecs: 60 };
+    const other = { ...live, id: 2n };
+    expect(offerRisk(shortWindow, [shortWindow, other])).toBe("window");
+    expect(sharesScript(shortWindow, [shortWindow, other])).toBe(true);
   });
 
   it("ignores cancelled and sold-out offers at the same script", () => {
