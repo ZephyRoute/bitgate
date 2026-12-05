@@ -5,8 +5,10 @@ import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin"
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
 import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
 import { manualPaymentProblem, pickPayment, type Payment } from "../lib/payment";
+import { offerRisk } from "../lib/offerSafety";
 import { ProofNotReady, getProof, type Proof } from "../lib/proof";
 import {
+  allOffers,
   claimTrade,
   dryRunClaim,
   expireTrade,
@@ -232,6 +234,12 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   const now = useNow();
   const feeBps = usePoll(getFeeBps, 0, []);
   const btcAddress = scriptToAddress(offer.btcScript);
+  // Pay instructions only while no other live offer receives at this address: the seller could
+  // otherwise settle a duplicate offer's trade with this payment (threat A1). Checked again every
+  // minute, because a duplicate can appear after the reservation. Hidden while the check loads.
+  const offers = usePoll(allOffers, 60_000, []);
+  const sharedNow = offers.data ? offerRisk(offer, offers.data) === "shared" : null;
+  const payAddress = sharedNow === false ? btcAddress : null;
   const expired = now > trade.deadline;
 
   const [manualTxid, setManualTxid] = useState("");
@@ -250,8 +258,9 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   // A payment named by txid (or just sent from the guest wallet) has no block
   // height yet; once the address scan sees the same txid, use that copy so the
   // confirmations keep counting.
-  const payment =
-    manual && detected.data?.txid === manual.txid ? detected.data : (manual ?? detected.data ?? null);
+  // A payment the address scan found is one the escrow would accept, so it wins over a payment
+  // named by hand or remembered from the guest wallet, which may never have reached the network.
+  const payment = detected.data ?? manual ?? null;
 
   // Confirmations as the Writz light client counts them, not the explorer.
   const confirmations =
@@ -372,29 +381,40 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
                 : t("Esperando el pago del comprador.", "Waiting for the buyer's payment.")}
             </p>
           )}
+          {!payment && btcAddress && !expired && role !== "seller" && sharedNow === true && (
+            <Notice kind="error">
+              {t(
+                "No pagues: otra oferta abierta usa ahora esta misma dirección Bitcoin, y tu pago podría liquidar el trade de esa otra oferta en lugar del tuyo. Si el plazo vence sin pago, pierdes solo el bono.",
+                "Do not pay: another open offer now uses this same Bitcoin address, and your payment could settle that offer's trade instead of yours. If the window ends unpaid, you only lose the bond.",
+              )}
+            </Notice>
+          )}
+          {!payment && btcAddress && !expired && role !== "seller" && sharedNow === null && offers.error != null && (
+            <Notice kind="warn">{errorText(offers.error, lang)}</Notice>
+          )}
           {/* A guest pays with one button from the in-browser wallet; the QR is
               only for people with their own signet wallet, so it stays folded. */}
-          {!payment && btcAddress && !expired && guestTaker && (
+          {!payment && payAddress && !expired && guestTaker && (
             <GuestPay
-              to={btcAddress}
+              to={payAddress}
               sats={trade.satsDue}
               tradeId={trade.id}
               onPaid={onGuestPaid}
             />
           )}
-          {!payment && btcAddress && !expired && guestTaker && (
+          {!payment && payAddress && !expired && guestTaker && (
             <details className="alt-pay">
               <summary>{t("¿Tienes tu propia wallet signet? Paga con QR", "Have your own signet wallet? Pay by QR")}</summary>
-              <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
+              <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
             </details>
           )}
-          {!payment && btcAddress && !expired && role === "buyer" && !guestTaker && (
-            <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
+          {!payment && payAddress && !expired && role === "buyer" && !guestTaker && (
+            <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
           )}
-          {!payment && btcAddress && !expired && role === "unknown" && (
+          {!payment && payAddress && !expired && role === "unknown" && (
             <details className="alt-pay">
               <summary>{t("Soy quien reservó este trade: ver cómo pagar", "I reserved this trade: show how to pay")}</summary>
-              <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
+              <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
             </details>
           )}
           {!payment && !expired && (role === "buyer" || role === "unknown") && (

@@ -40,9 +40,13 @@ export function minWindowFor(confirmations: number): number {
   return confirmations * SECS_PER_CONFIRMATION + PAYMENT_MARGIN_SECS;
 }
 
-/** An offer that can still take a reservation or has one in progress. */
+/**
+ * An offer that can still take a reservation or has one in progress. A cancelled offer keeps its
+ * reservation: `cancel_offer` leaves `active_trade` in place and `claim` does not look at
+ * `cancelled`, so that trade can still be settled by a payment to the script.
+ */
 function isLive(o: RiskInput): boolean {
-  return !o.cancelled && ((o.remaining ?? 0n) > 0n || o.activeTrade != null);
+  return (!o.cancelled && (o.remaining ?? 0n) > 0n) || o.activeTrade != null;
 }
 
 /**

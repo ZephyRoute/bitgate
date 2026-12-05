@@ -50,7 +50,7 @@ export function GuestPay({
   const { t } = useLang();
   // Already paid from this browser (before a reload, or while the address scan lags): hand the
   // txid back instead of offering to pay again.
-  const prior = guestPaymentFor(tradeId);
+  const prior = guestPaymentFor(tradeId, to, sats);
   useEffect(() => {
     if (prior) onPaid(prior);
   }, [prior, onPaid]);

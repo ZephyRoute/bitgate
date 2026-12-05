@@ -47,6 +47,12 @@ describe("offerRisk on the seller's script", () => {
     expect(offerRisk(live, [live, reserved])).toBe("shared");
   });
 
+  it("counts a cancelled offer that still holds a reservation as live", () => {
+    // Offer #15 on testnet: cancelled, with trade #14 still pending. Its trade can be settled.
+    const cancelledReserved = { ...live, id: 2n, cancelled: true, remaining: 0n, activeTrade: 5n };
+    expect(offerRisk(live, [live, cancelledReserved])).toBe("shared");
+  });
+
   it("ignores cancelled and sold-out offers at the same script", () => {
     const cancelled = { ...live, id: 2n, cancelled: true };
     const soldOut = { ...live, id: 3n, remaining: 0n };

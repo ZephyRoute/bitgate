@@ -3,7 +3,7 @@ import { CONFIG } from "../config";
 import { scriptToAddress } from "../lib/bitcoin";
 import { fmtBtc, fmtDuration, fmtPct, fmtSats, fmtToken, fmtUsd, parseToken, usdPerBtc } from "../lib/format";
 import { addressTxs } from "../lib/esplora";
-import { lateLapsedPayment } from "../lib/payment";
+import { unclaimedFreshPayment } from "../lib/payment";
 import { allOffers, cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, tradeForTxid, type Offer, type Trade } from "../lib/stellar";
 import { AccountLink, ActionButton, Badge, Countdown, ExtLink, Notice, Row, Spinner, VsMarket, errorText } from "./components";
 import { ShareOffer } from "./Guest";
@@ -187,7 +187,7 @@ export function OfferPage({ id }: { id: bigint }) {
         )}
         {state === "open" && !isMaker && risk === null && !offers.data && (offers.error ? <Notice kind="error">{errorText(offers.error, lang)}</Notice> : <Spinner />)}
         {state === "open" && !isMaker && risk === null && offers.data && (
-          <SafeToTake lapsedTrade={lapsed ? active.data ?? null : null} script={o.btcScript} address={btcAddress}>
+          <SafeToTake lapsedTrade={lapsed ? (active.data ?? null) : null} script={o.btcScript} address={btcAddress}>
             <TakePanel offer={{ ...o, remaining: available }} />
           </SafeToTake>
         )}
@@ -200,9 +200,9 @@ export function OfferPage({ id }: { id: bigint }) {
 }
 
 /**
- * Shows the take panel only once a lapsed reservation is known to have no late payment waiting. A
- * payment for the lapsed trade mined after it was opened would also count for the next trade, so
- * the next buyer could see it as their own. Fails closed while the check cannot run.
+ * Shows the take panel only once no unused payment to the offer's address would count for a new
+ * reservation (see `unclaimedFreshPayment`): a late payment for an earlier trade, expired or not,
+ * would otherwise settle the next buyer's trade. Fails closed while the check cannot run.
  */
 function SafeToTake({
   lapsedTrade,
@@ -216,24 +216,28 @@ function SafeToTake({
   children: ReactNode;
 }) {
   const { t, lang } = useLang();
+  const { lightClientTip } = useChain();
   const late = usePoll(
-    async () => (lapsedTrade && address ? lateLapsedPayment(await addressTxs(address), script, lapsedTrade, tradeForTxid) : null),
+    async () =>
+      address && lightClientTip != null
+        ? unclaimedFreshPayment(await addressTxs(address), script, lightClientTip, tradeForTxid)
+        : undefined,
     30_000,
-    [String(lapsedTrade?.id), address],
+    [address, lightClientTip],
   );
-  if (!lapsedTrade) return <>{children}</>;
   if (late.error && late.data === undefined) return <Notice kind="error">{errorText(late.error, lang)}</Notice>;
   if (late.data === undefined) return <Spinner />;
   if (late.data) {
     return (
       <Notice kind="error">
         {t(
-          `Hay un pago a esta dirección posterior a la reserva vencida (trade #${lapsedTrade.id}) que no liquidó ningún trade. Podría ser un pago tardío de ese comprador y contaría también para una reserva nueva, así que BitGate no permite reservar hasta que se aclare.`,
-          `There is a payment to this address made after the lapsed reservation (trade #${lapsedTrade.id}) that settled no trade. It may be that buyer's late payment and would also count for a new reservation, so BitGate does not let you reserve until it is cleared up.`,
+          "Hay un pago a la dirección de esta oferta que no liquidó ningún trade y contaría para una reserva nueva. Podría ser el pago tardío de una reserva anterior, así que BitGate no permite reservar hasta que se aclare.",
+          "There is a payment to this offer's address that settled no trade and would count for a new reservation. It may be the late payment of an earlier reservation, so BitGate does not let you reserve until it is cleared up.",
         )}
       </Notice>
     );
   }
+  if (!lapsedTrade) return <>{children}</>;
   return (
     <>
       <Notice>
@@ -363,6 +367,18 @@ function TakePanel({ offer }: { offer: Offer }) {
         <ActionButton
           disabled={!valid || !lagAllowsReservation(lag)}
           onRun={async () => {
+            // Check the shared-address rule again on fresh data: a duplicate offer could have
+            // appeared since the page loaded.
+            const fresh = await allOffers();
+            const current = fresh.find((o) => o.id === offer.id);
+            if (!current || offerRisk(current, fresh) !== null) {
+              throw new Error(
+                t(
+                  "Esta oferta ya no es segura para reservar: otra oferta usa ahora la misma dirección Bitcoin.",
+                  "This offer is no longer safe to reserve: another offer now uses the same Bitcoin address.",
+                ),
+              );
+            }
             const { tradeId } = await takeOffer(address!, offer.id, amount!);
             await refreshAccount();
             go(`/trade/${tradeId}`);
