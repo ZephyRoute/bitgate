@@ -1,10 +1,38 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+
+/**
+ * Content Security Policy for the built app. GitHub Pages cannot send headers, so it goes in a meta
+ * tag. Scripts only from this origin; network calls only to the services the app uses (Stellar RPC,
+ * Horizon and Friendbot on testnet, the Writz relayer, and the two signet Esplora APIs). Added at
+ * build time only, because the dev server injects inline scripts.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org https://api.testnet.writz.xyz https://mempool.space https://blockstream.info",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join("; ");
+
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: "bitgate-csp",
+    apply: "build",
+    transformIndexHtml: () => [
+      { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: CSP }, injectTo: "head-prepend" },
+    ],
+  };
+}
 
 // Served from GitHub Pages at /bitgate/.
 export default defineConfig({
   base: "./",
-  plugins: [react()],
+  plugins: [react(), contentSecurityPolicy()],
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 2000,
