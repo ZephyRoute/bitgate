@@ -312,6 +312,16 @@ export async function getTrade(id: bigint | number): Promise<Trade> {
   return toTrade(await readEscrow("get_trade", [u64(id)]));
 }
 
+/**
+ * The trade a Bitcoin txid already settled, if any. `txid` is in display byte
+ * order (as explorers show it); the escrow keys it in internal order.
+ */
+export async function tradeForTxid(txid: string): Promise<bigint | null> {
+  const internal = bytesToHex(hexToBytes(txid).reverse());
+  const r = await readEscrow("trade_for_txid", [bytes(internal)]);
+  return r == null ? null : BigInt(r as bigint | number);
+}
+
 export async function getReputation(address: string): Promise<Reputation> {
   const r = (await readEscrow("get_reputation", [addr(address)])) as Record<string, unknown>;
   return {
