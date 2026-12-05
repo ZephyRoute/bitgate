@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CONFIG } from "../config";
 import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin";
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
-import { fmtBtc, fmtSats, fmtToken } from "../lib/format";
+import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
 import { ProofNotReady, getProof, type Proof } from "../lib/proof";
 import {
   claimTrade,
@@ -140,9 +140,10 @@ function Settled({ trade, offer }: { trade: Trade; offer: Offer }) {
       <h2 className="ok-title">✓ {t("Liquidado", "Settled")}</h2>
       <p>
         {t(
-          "El light client de Writz probó el pago en Bitcoin y el escrow liberó el USDC al comprador. Nadie tuvo que confiar en nadie.",
-          "The Writz light client proved the Bitcoin payment and the escrow released the USDC to the buyer. Nobody had to trust anybody.",
-        )}
+          "El light client de Writz probó el pago en Bitcoin y el escrow liberó el USDC al comprador. Ni el comprador ni el vendedor tuvieron que confiar el uno en el otro.",
+          "The Writz light client proved the Bitcoin payment and the escrow released the USDC to the buyer. Neither buyer nor seller had to trust each other.",
+        )}{" "}
+        <a href="#/how/trust">{t("En qué se confía", "What you trust")}</a>
       </p>
       <dl className="facts">
         {txid && (
@@ -197,7 +198,17 @@ function ExternalPay({ address, sats, deadline }: { address: string; sats: numbe
 function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onChange: () => void }) {
   const { t, lang } = useLang();
   const { address, isGuest } = useWallet();
-  const guestTaker = isGuest && address === trade.taker;
+  // Who is looking decides what to show: payment instructions are only for
+  // the buyer. Anyone else who pays this address loses the sats, because the
+  // USDC always goes to the trade's buyer.
+  const role: "buyer" | "seller" | "observer" | "unknown" = !address
+    ? "unknown"
+    : address === trade.taker
+      ? "buyer"
+      : address === offer.maker
+        ? "seller"
+        : "observer";
+  const guestTaker = isGuest && role === "buyer";
   const { lightClientTip, signetTip } = useChain();
   const now = useNow();
   const feeBps = usePoll(getFeeBps, 0, []);
@@ -266,7 +277,26 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
 
   return (
     <>
-      <h2>{t("Sigue tu trade", "Follow your trade")}</h2>
+      <div className="panel-head">
+        <h2>
+          {role === "buyer"
+            ? t("Sigue tu trade", "Follow your trade")
+            : role === "seller"
+              ? t("Tu venta", "Your sale")
+              : role === "observer"
+                ? t("Trade de otro comprador", "Another buyer's trade")
+                : t("Sigue el trade", "Follow the trade")}
+        </h2>
+        {!expired && !claimHash && <Countdown deadline={trade.deadline} />}
+      </div>
+      {role === "observer" && (
+        <Notice kind="warn">
+          {t(
+            `Este trade lo reservó ${shortAddr(trade.taker)}. No pagues aquí: tu pago no te daría el USDC.`,
+            `This trade was reserved by ${shortAddr(trade.taker)}. Do not pay here: your payment would not get you the USDC.`,
+          )}
+        </Notice>
+      )}
       {expired && !verified && (
         <Notice kind="warn">
           {t(
@@ -285,10 +315,27 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
 
       <ol className="steps">
         <Step state="done" index={1} title={t("Reservado en Stellar", "Reserved on Stellar")}>
-          {t("El USDC quedó apartado para ti en el escrow.", "The USDC is set aside for you in the escrow.")}
+          {role === "buyer"
+            ? t("El USDC quedó apartado para ti en el escrow.", "The USDC is set aside for you in the escrow.")
+            : t("El USDC quedó apartado en el escrow para el comprador.", "The USDC is set aside in the escrow for the buyer.")}
         </Step>
 
-        <Step state={stepPay} index={2} title={t("Paga en Bitcoin (signet)", "Pay on Bitcoin (signet)")}>
+        <Step
+          state={stepPay}
+          index={2}
+          title={
+            role === "buyer" || role === "unknown"
+              ? t("Paga en Bitcoin (signet)", "Pay on Bitcoin (signet)")
+              : t("Pago del comprador en Bitcoin (signet)", "Buyer's payment on Bitcoin (signet)")
+          }
+        >
+          {!payment && (role === "seller" || role === "observer") && (
+            <p className="muted small">
+              {role === "seller"
+                ? t("Esperando el pago del comprador a tu dirección.", "Waiting for the buyer's payment to your address.")
+                : t("Esperando el pago del comprador.", "Waiting for the buyer's payment.")}
+            </p>
+          )}
           {/* A guest pays with one button from the in-browser wallet; the QR is
               only for people with their own signet wallet, so it stays folded. */}
           {!payment && btcAddress && !expired && guestTaker && (
@@ -304,10 +351,16 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
             </details>
           )}
-          {!payment && btcAddress && !guestTaker && (
+          {!payment && btcAddress && role === "buyer" && !guestTaker && (
             <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
           )}
-          {!payment && (
+          {!payment && btcAddress && role === "unknown" && (
+            <details className="alt-pay">
+              <summary>{t("Soy quien reservó este trade: ver cómo pagar", "I reserved this trade: show how to pay")}</summary>
+              <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
+            </details>
+          )}
+          {!payment && (role === "buyer" || role === "unknown") && (
             <form
               className="inline-form"
               onSubmit={async (e) => {
@@ -390,6 +443,14 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
         </Step>
 
         <Step state={stepClaim} index={5} title={t("Liberar USDC", "Release USDC")}>
+          {!verified && !expired && (
+            <p className="muted small">
+              {t(
+                "Último paso: cuando la prueba esté lista, pulsa \"Liberar\". No ocurre solo y debe hacerse antes de que termine el tiempo.",
+                "Last step: once the proof is ready, press \"Release\". It does not happen on its own and must be done before time runs out.",
+              )}
+            </p>
+          )}
           {verified && !claimHash && (
             <>
               {address ? (

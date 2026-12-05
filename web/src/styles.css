@@ -365,7 +365,27 @@ footer a {
   font-size: 0.85rem;
 }
 .premium {
+  display: block;
   white-space: nowrap;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.hero-tech {
+  max-width: 68ch;
+  margin-top: 1rem;
+}
+.closed-offers {
+  margin-top: 1rem;
+}
+.closed-offers summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-bottom: 0.6rem;
+}
+.closed-offers summary:hover {
+  color: var(--ink);
 }
 .offer-facts {
   display: grid;
@@ -676,8 +696,12 @@ select:focus {
   border-top: 1px solid var(--line);
 }
 
+.mini-steps-title {
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.4rem;
+}
 .mini-steps {
-  margin: 1.25rem 0 0;
+  margin: 0 0 1rem;
   padding-left: 1.2rem;
   color: var(--ink-2);
   font-size: 0.88rem;
@@ -867,6 +891,8 @@ tr.clickable:hover td {
 /* ── How it works ───────────────────────────────────────────────────────── */
 
 .flow {
+  list-style: none;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0.7rem;
@@ -897,20 +923,44 @@ tr.clickable:hover td {
   letter-spacing: 0.04em;
   color: var(--muted);
 }
-.lane-step {
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-.lane-step.btc {
-  color: var(--accent-ink);
-}
-.lane-step.ok {
-  color: var(--ok);
-}
 .lane-note {
   font-size: 0.8rem;
   color: var(--muted);
+}
+.lane-head {
+  font-weight: 700;
+}
+.lane-head.btc {
+  color: var(--accent-ink);
+}
+.lane-head.ok {
+  color: var(--ok);
+}
+.faq {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.5rem 0 1rem;
+}
+.faq dt {
+  font-weight: 650;
+  margin-top: 0.7rem;
+}
+.faq dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+.dev-details {
+  margin: 2rem 0 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.dev-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+}
+.dev-details > summary:hover {
+  color: var(--ink);
 }
 .guarantees {
   padding-left: 1.1rem;

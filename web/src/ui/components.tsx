@@ -10,10 +10,11 @@ import { useLang, useNow, type Lang } from "./state";
 /** "+2.5% vs. market", or "at market" when the difference rounds to zero. */
 export function VsMarket({ price, market }: { price: number; market: number }) {
   const { t } = useLang();
-  if (atMarket(price, market)) return <>{t("igual al precio de mercado", "at market price")}</>;
+  // Compared with the testnet oracle, which is not a real market price.
+  if (atMarket(price, market)) return <>{t("igual a la referencia de testnet", "at the testnet reference")}</>;
   return (
     <>
-      {fmtPremium(price, market)} {t("frente al mercado", "vs. market")}
+      {fmtPremium(price, market)} {t("frente a la referencia de testnet", "vs. testnet reference")}
     </>
   );
 }

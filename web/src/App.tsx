@@ -99,13 +99,12 @@ function Header() {
           )}
         >
           <span className="dot" />
-          Writz SPV #{lightClientTip?.toLocaleString("en-US") ?? "…"}
-          {behind != null && behind > 1 && (
-            <span className="muted">
-              {" "}
-              ({behind} {t("atrás", "behind")})
-            </span>
-          )}
+          {behind == null
+            ? t("Verificación de Bitcoin…", "Bitcoin verification…")
+            : behind <= 1
+              ? t("Verificación al día", "Verification up to date")
+              : t(`Verificación atrasada ${behind} bloques`, `Verification ${behind} blocks behind`)}
+          {lightClientTip != null && <span className="muted"> · #{lightClientTip.toLocaleString("en-US")}</span>}
         </span>
         <button className="btn btn-ghost btn-sm" onClick={() => setLang(lang === "es" ? "en" : "es")}>
           {lang === "es" ? "EN" : "ES"}
@@ -117,9 +116,9 @@ function Header() {
           </button>
         ) : (
           <>
-            <GuestButton small />
+            <GuestButton small secondary />
             <button className="btn btn-ghost btn-sm" onClick={connect} disabled={connecting}>
-              Varial
+              {t("Conectar Varial", "Connect Varial")}
             </button>
           </>
         )}
