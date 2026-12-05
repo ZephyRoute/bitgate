@@ -15,3 +15,12 @@ export function lightClientLag(lightClientTip: number | null, signetTip: number 
 export function isLightClientStale(lag: number | null): boolean {
   return lag != null && lag > MAX_LIGHT_CLIENT_LAG;
 }
+
+/**
+ * True only when the lag is known and small enough to reserve safely. An unknown lag (a tip that
+ * did not load) blocks the reservation: the check fails closed instead of letting a buyer reserve
+ * blind.
+ */
+export function lagAllowsReservation(lag: number | null): boolean {
+  return lag != null && Number.isFinite(lag) && lag <= MAX_LIGHT_CLIENT_LAG;
+}

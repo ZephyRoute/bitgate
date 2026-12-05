@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { chainNow, setChainTime } from "../lib/clock";
 import { tipHeight } from "../lib/esplora";
 import { ensureGuestStellar, guestSigner, savedWalletMode, saveWalletMode } from "../lib/guest";
 import {
@@ -6,6 +7,7 @@ import {
   addUsdcTrustline,
   bestTip,
   buyTestUsdc,
+  ledgerCloseTime,
   connectWallet,
   fundWithFriendbot,
   knownWalletAddress,
@@ -107,11 +109,11 @@ export function usePoll<T>(fn: () => Promise<T>, intervalMs: number, deps: unkno
   return { data, error, loading, reload: useCallback(() => setNonce((n) => n + 1), []) };
 }
 
-/** Current Unix time in seconds, ticking once a second. */
+/** Current Unix time in seconds on the ledger clock, ticking once a second. */
 export function useNow(): number {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [now, setNow] = useState(chainNow);
   useEffect(() => {
-    const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    const id = setInterval(() => setNow(chainNow()), 1000);
     return () => clearInterval(id);
   }, []);
   return now;
@@ -145,7 +147,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const refreshAccount = useCallback(async () => {
     if (!address) return setAccount(null);
-    setAccount(await accountState(address));
+    try {
+      setAccount(await accountState(address));
+    } catch {
+      // Horizon unreachable: keep the last known state and try again on the next refresh.
+    }
   }, [address]);
 
   const [setupStep, setSetupStep] = useState<string | null>(null);
@@ -242,6 +248,11 @@ export function ChainProvider({ children }: { children: ReactNode }) {
   const lc = usePoll(bestTip, 30_000, []);
   const signet = usePoll(tipHeight, 60_000, []);
   const oracle = usePoll(reflectorBtcPrice, 300_000, []);
+  // Keeps chainNow() on the ledger clock; deadlines are compared against it.
+  const ledger = usePoll(ledgerCloseTime, 300_000, []);
+  useEffect(() => {
+    if (ledger.data != null) setChainTime(ledger.data);
+  }, [ledger.data]);
   return (
     <ChainCtx.Provider
       value={{

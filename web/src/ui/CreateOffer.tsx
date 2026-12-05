@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { addressToScript } from "../lib/bitcoin";
 import { fmtSats, fmtToken, fmtUsd, parseToken, satsPerTokenFor, usdPerBtc } from "../lib/format";
 import { commitGuestReceive, guestReceiveAddress } from "../lib/guest";
-import { allOffers, createOffer } from "../lib/stellar";
+import { allOffers, createOffer, type Offer } from "../lib/stellar";
 import { ActionButton, Notice, VsMarket } from "./components";
 import { ReadyGate } from "./Onboarding";
 import { offerState } from "../lib/offerState";
@@ -57,10 +57,10 @@ export function CreateOffer() {
 
   // One payment to an address shared by two live offers could settle either of them
   // (threat model A1), so each live offer needs its own address.
-  const offers = usePoll(allOffers, 0, []);
-  const sharedWith = script
-    ? offers.data?.find((o) => o.btcScript.toLowerCase() === script.toLowerCase() && offerState(o) !== "closed")
-    : undefined;
+  const offers = usePoll(allOffers, 30_000, []);
+  const sharesScript = (list: Offer[], s: string) =>
+    list.find((o) => o.btcScript.toLowerCase() === s.toLowerCase() && offerState(o) !== "closed");
+  const sharedWith = script && offers.data ? sharesScript(offers.data, script) : undefined;
 
   const satsPerToken = Number.isFinite(price) && price > 0 ? satsPerTokenFor(price) : null;
   const minFillSats = satsPerToken && minFill ? Number((minFill * satsPerToken + 9_999_999n) / 10_000_000n) : 0;
@@ -71,6 +71,13 @@ export function CreateOffer() {
       t(
         `La oferta #${sharedWith.id} ya recibe pagos en esta dirección. Usa una dirección nueva para cada oferta, para que un pago no se confunda con otro.`,
         `Offer #${sharedWith.id} already receives payments at this address. Use a fresh address for each offer, so one payment cannot be mistaken for another.`,
+      ),
+    );
+  if (offers.error && !offers.data)
+    problems.push(
+      t(
+        "No se pudo comprobar que otra oferta no use esta dirección. Revisa tu conexión; se reintenta solo.",
+        "Could not check that no other offer uses this address. Check your connection; it retries on its own.",
       ),
     );
   if (amount == null || amount <= 0n) problems.push(t("Monto inválido.", "Invalid amount."));
@@ -85,7 +92,8 @@ export function CreateOffer() {
       ),
     );
   }
-  const ready = script && problems.length === 0;
+  // The shared-address check needs the offer list, so publishing waits for it (fails closed).
+  const ready = script && problems.length === 0 && offers.data !== undefined;
 
   return (
     <div className="page-narrow">
@@ -242,6 +250,17 @@ export function CreateOffer() {
           <ActionButton
             disabled={!ready}
             onRun={async () => {
+              // Check again right before locking: another tab or device may have used the address.
+              const clash = sharesScript(await allOffers(), script!);
+              if (clash) {
+                offers.reload();
+                throw new Error(
+                  t(
+                    `La oferta #${clash.id} ya recibe pagos en esta dirección. Usa una dirección nueva.`,
+                    `Offer #${clash.id} already receives payments at this address. Use a fresh address.`,
+                  ),
+                );
+              }
               const { offerId } = await createOffer({
                 maker: address!,
                 amount: amount!,

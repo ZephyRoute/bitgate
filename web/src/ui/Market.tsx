@@ -1,8 +1,9 @@
+import { chainNow } from "../lib/clock";
 import { CONFIG } from "../config";
 import { fmtPct, fmtSats, fmtToken, fmtUsd, shortAddr, usdPerBtc } from "../lib/format";
 import { offerRisk } from "../lib/offerSafety";
 import { offerState, takeableAmount } from "../lib/offerState";
-import { allOffers, allTrades, type Offer, type Trade } from "../lib/stellar";
+import { allOffers, allTrades, escrowSpv, type Offer, type Trade } from "../lib/stellar";
 import { Badge, ExtLink, Notice, Spinner, Stat, VsMarket, errorText } from "./components";
 import { GuestButton } from "./Guest";
 import { useChain, useLang, usePoll, useWallet } from "./state";
@@ -26,11 +27,14 @@ export function Market() {
   const { oracle } = useChain();
   const offers = usePoll(allOffers, 20_000, []);
   const trades = usePoll(allTrades, 20_000, []);
-  const now = Math.floor(Date.now() / 1000);
+  const spv = usePoll(escrowSpv, 300_000, []);
+  const spvId = spv.data ?? CONFIG.spvId;
+  const now = chainNow();
 
   const all = offers.data ?? [];
-  // Only offers a buyer can take safely: USDC, with a window that fits the confirmations.
-  const list = all.filter((o) => offerRisk(o) === null);
+  // Only offers a buyer can take safely: USDC, a window that fits the confirmations, and a
+  // segwit script no other live offer shares.
+  const list = all.filter((o) => offerRisk(o, all) === null);
   const tradeList = trades.data ?? [];
   const tradeById = new Map(tradeList.map((tr) => [tr.id, tr]));
   const activeOf = (o: Offer) => (o.activeTrade != null ? tradeById.get(o.activeTrade) : undefined);
@@ -178,8 +182,8 @@ export function Market() {
         </div>
         <div>
           <strong>Writz bitcoin-spv</strong>
-          <ExtLink href={CONFIG.explorer.stellarContract(CONFIG.spvId)}>
-            <span className="mono">{CONFIG.spvId.slice(0, 10)}…</span>
+          <ExtLink href={CONFIG.explorer.stellarContract(spvId)}>
+            <span className="mono">{spvId.slice(0, 10)}…</span>
           </ExtLink>
         </div>
         <div>

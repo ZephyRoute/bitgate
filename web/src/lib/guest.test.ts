@@ -5,9 +5,11 @@ import { hexToBytes } from "./bitcoin";
 
 const broadcast = vi.fn<(hex: string) => Promise<string>>();
 const utxos = vi.fn();
+const status = vi.fn<(txid: string) => Promise<unknown>>();
 vi.mock("./esplora", () => ({
   addressUtxos: (a: string) => utxos(a),
   broadcastTx: (hex: string) => broadcast(hex),
+  txStatus: (txid: string) => status(txid),
 }));
 
 const {
@@ -15,6 +17,7 @@ const {
   ensureGuestStellar,
   guestBtcAddress,
   guestBtcBalance,
+  guestPaymentFor,
   guestReceiveAddress,
   guestSigner,
   payFromGuest,
@@ -29,6 +32,7 @@ const FUNDING_TXID = "aa".repeat(32);
 beforeEach(() => {
   broadcast.mockReset().mockResolvedValue("bb".repeat(32));
   utxos.mockReset();
+  status.mockReset().mockRejectedValue(new Error("not found"));
 });
 
 describe("guest Stellar account", () => {
@@ -51,10 +55,10 @@ describe("guest signet wallet", () => {
     const own = guestBtcAddress();
     utxos.mockResolvedValue([{ txid: FUNDING_TXID, vout: 0, value: 10_000, status: { confirmed: true } }]);
 
-    const txid = await payFromGuest(MAKER, 2_500);
-    expect(txid).toBe("bb".repeat(32));
-
+    const txid = await payFromGuest(MAKER, 2_500, 1n);
     const tx = Transaction.fromRaw(hexToBytes(broadcast.mock.calls[0][0]));
+    // The txid is the one computed locally from the signed transaction.
+    expect(txid).toBe(tx.id);
     const outs = Array.from({ length: tx.outputsLength }, (_, i) => tx.getOutput(i));
     const to = (addr: string) => OutScript.encode(Address(TEST_NETWORK).decode(addr));
     const pay = outs.find((o) => Buffer.from(o.script!).equals(Buffer.from(to(MAKER))));
@@ -81,7 +85,7 @@ describe("guest signet wallet", () => {
       a === recv ? [{ txid: FUNDING_TXID, vout: 1, value: 8_000, status: { confirmed: true } }] : [],
     );
     expect(await guestBtcBalance()).toBe(8_000);
-    await payFromGuest(MAKER, 3_000);
+    await payFromGuest(MAKER, 3_000, 2n);
     const tx = Transaction.fromRaw(hexToBytes(broadcast.mock.calls[0][0]));
     expect(tx.getInput(0).finalScriptWitness?.length).toBe(2);
   });
@@ -91,8 +95,41 @@ describe("guest signet wallet", () => {
     utxos.mockImplementation(async (a: string) =>
       a === own ? [{ txid: FUNDING_TXID, vout: 0, value: 2_000, status: { confirmed: true } }] : [],
     );
-    await expect(payFromGuest(MAKER, 2_500)).rejects.toThrow("InsufficientSignet");
+    await expect(payFromGuest(MAKER, 2_500, 3n)).rejects.toThrow("InsufficientSignet");
     expect(broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe("guest payments are sent at most once per trade", () => {
+  const funded = () =>
+    utxos.mockImplementation(async (a: string) =>
+      a === guestBtcAddress() ? [{ txid: FUNDING_TXID, vout: 0, value: 10_000, status: { confirmed: true } }] : [],
+    );
+
+  it("returns the first payment on a second click instead of paying again", async () => {
+    funded();
+    const first = await payFromGuest(MAKER, 2_500, 10n);
+    const second = await payFromGuest(MAKER, 2_500, 10n);
+    expect(second).toBe(first);
+    expect(broadcast).toHaveBeenCalledTimes(1);
+    expect(guestPaymentFor(10n)).toBe(first);
+  });
+
+  it("keeps a payment the network saw even when the broadcast reply failed", async () => {
+    funded();
+    broadcast.mockRejectedValue(new Error("timeout"));
+    status.mockResolvedValue({ confirmed: false });
+    const txid = await payFromGuest(MAKER, 2_500, 11n);
+    expect(guestPaymentFor(11n)).toBe(txid);
+    await payFromGuest(MAKER, 2_500, 11n);
+    expect(broadcast).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets a payment nobody saw, so the buyer can try again", async () => {
+    funded();
+    broadcast.mockRejectedValue(new Error("Broadcast rejected"));
+    await expect(payFromGuest(MAKER, 2_500, 12n)).rejects.toThrow("Broadcast rejected");
+    expect(guestPaymentFor(12n)).toBeNull();
   });
 });
 

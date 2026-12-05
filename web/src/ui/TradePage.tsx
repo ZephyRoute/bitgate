@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { chainNow } from "../lib/clock";
+import { useCallback, useEffect, useState } from "react";
 import { CONFIG } from "../config";
 import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin";
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
 import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
-import { pickPayment, type Payment } from "../lib/payment";
+import { manualPaymentProblem, pickPayment, type Payment } from "../lib/payment";
 import { ProofNotReady, getProof, type Proof } from "../lib/proof";
 import {
   claimTrade,
@@ -42,12 +43,15 @@ async function findPayment(address: string, script: string, trade: Trade): Promi
 }
 
 /** A payment the user names by txid, checked the same way. */
-async function paymentFromTxid(txid: string, script: string, tradeId: bigint): Promise<Payment> {
+async function paymentFromTxid(txid: string, script: string, trade: Trade): Promise<Payment> {
   const [status, hex, owner] = await Promise.all([txStatus(txid), txHex(txid), tradeForTxid(txid)]);
   const sats = outputValue(hex, script);
   if (sats == null) throw new Error("OutputNotFound");
-  if (owner != null && owner !== tradeId) throw new Error("TxidAlreadyUsed");
-  return { txid, sats, height: status.confirmed ? (status.block_height ?? null) : null };
+  if (owner != null && owner !== trade.id) throw new Error("TxidAlreadyUsed");
+  const payment = { txid, sats, height: status.confirmed ? (status.block_height ?? null) : null };
+  const problem = manualPaymentProblem(payment, trade);
+  if (problem) throw new Error(problem);
+  return payment;
 }
 
 export function TradePage({ id }: { id: bigint }) {
@@ -65,7 +69,7 @@ export function TradePage({ id }: { id: bigint }) {
       <section className="panel">
         <div className="panel-head">
           <h1>Trade #{String(tr.id)}</h1>
-          <TradeStatusBadge trade={tr} now={Math.floor(Date.now() / 1000)} />
+          <TradeStatusBadge trade={tr} now={chainNow()} />
         </div>
         <dl className="facts">
           <Row label={t("Oferta", "Offer")}>
@@ -233,6 +237,10 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   const [manualTxid, setManualTxid] = useState("");
   const [manual, setManual] = useState<Payment | null>(null);
   const [manualError, setManualError] = useState<string | null>(null);
+  const onGuestPaid = useCallback(
+    (txid: string) => setManual({ txid, sats: trade.satsDue, height: null }),
+    [trade.satsDue],
+  );
 
   const detected = usePoll(
     async () => (btcAddress ? findPayment(btcAddress, offer.btcScript, trade) : null),
@@ -256,10 +264,12 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   const [verified, setVerified] = useState<SpvVerification | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
   const [claimHash, setClaimHash] = useState<string | null>(null);
+  const [proofRetry, setProofRetry] = useState(0);
 
   useEffect(() => {
     if (!payment || !deepEnough || verified) return;
     let alive = true;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       try {
         setProofError(null);
@@ -271,6 +281,9 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
         if (alive) setVerified(v);
       } catch (e) {
         if (!alive) return;
+        // A relayer, Esplora or RPC hiccup should not wait for the next block (about 10 minutes)
+        // when the deadline may be close: try again in 30 seconds.
+        retryTimer = setTimeout(() => setProofRetry((n) => n + 1), 30_000);
         setProofError(
           e instanceof ProofNotReady
             ? t(`El relayer aún no tiene la prueba (${e.reason}). Reintentando…`, `The relayer does not have the proof yet (${e.reason}). Retrying…`)
@@ -280,10 +293,11 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
     })();
     return () => {
       alive = false;
+      if (retryTimer) clearTimeout(retryTimer);
     };
-    // Retried on every light client tip change until it verifies.
+    // Retried on every light client tip change, and 30 seconds after a failure, until it verifies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payment?.txid, deepEnough, lightClientTip, verified]);
+  }, [payment?.txid, deepEnough, lightClientTip, verified, proofRetry]);
 
   const stepPay: StepState = payment ? "done" : expired ? "fail" : "active";
   const stepConfirm: StepState = !payment ? "todo" : deepEnough ? "done" : "active";
@@ -364,7 +378,8 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
             <GuestPay
               to={btcAddress}
               sats={trade.satsDue}
-              onPaid={(txid) => setManual({ txid, sats: trade.satsDue, height: null })}
+              tradeId={trade.id}
+              onPaid={onGuestPaid}
             />
           )}
           {!payment && btcAddress && !expired && guestTaker && (
@@ -389,7 +404,7 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
                 e.preventDefault();
                 setManualError(null);
                 try {
-                  setManual(await paymentFromTxid(manualTxid.trim().toLowerCase(), offer.btcScript, trade.id));
+                  setManual(await paymentFromTxid(manualTxid.trim().toLowerCase(), offer.btcScript, trade));
                 } catch (err) {
                   setManualError(errorText(err, lang));
                 }
