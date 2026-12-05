@@ -3,6 +3,7 @@ import { CONFIG } from "../config";
 import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin";
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
 import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
+import { pickPayment, type Payment } from "../lib/payment";
 import { ProofNotReady, getProof, type Proof } from "../lib/proof";
 import {
   claimTrade,
@@ -11,6 +12,7 @@ import {
   getFeeBps,
   getOffer,
   getTrade,
+  tradeForTxid,
   verifyWithWritz,
   type Offer,
   type SpvVerification,
@@ -34,34 +36,17 @@ import { GuestPay } from "./Guest";
 import { TradeStatusBadge } from "./Market";
 import { useChain, useLang, useNow, usePoll, useWallet } from "./state";
 
-/** A Bitcoin transaction that pays the offer's script enough for this trade. */
-interface Payment {
-  txid: string;
-  sats: number;
-  height: number | null;
-}
-
-/**
- * The newest transaction paying the offer's script at least `satsDue` that
- * is unconfirmed or mined above the trade's height floor: the only payments
- * the escrow will accept for this trade.
- */
+/** Payments to the offer's script the escrow would accept for this trade. */
 async function findPayment(address: string, script: string, trade: Trade): Promise<Payment | null> {
-  const txs = await addressTxs(address);
-  for (const tx of txs) {
-    const height = tx.status.confirmed ? (tx.status.block_height ?? null) : null;
-    if (height != null && height <= trade.btcHeightFloor) continue;
-    const out = tx.vout.find((o) => o.scriptpubkey === script && o.value >= trade.satsDue);
-    if (out) return { txid: tx.txid, sats: out.value, height };
-  }
-  return null;
+  return pickPayment(await addressTxs(address), script, trade, tradeForTxid);
 }
 
 /** A payment the user names by txid, checked the same way. */
-async function paymentFromTxid(txid: string, script: string): Promise<Payment> {
-  const [status, hex] = await Promise.all([txStatus(txid), txHex(txid)]);
+async function paymentFromTxid(txid: string, script: string, tradeId: bigint): Promise<Payment> {
+  const [status, hex, owner] = await Promise.all([txStatus(txid), txHex(txid), tradeForTxid(txid)]);
   const sats = outputValue(hex, script);
   if (sats == null) throw new Error("OutputNotFound");
+  if (owner != null && owner !== tradeId) throw new Error("TxidAlreadyUsed");
   return { txid, sats, height: status.confirmed ? (status.block_height ?? null) : null };
 }
 
@@ -329,7 +314,7 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               : t("Pago del comprador en Bitcoin (signet)", "Buyer's payment on Bitcoin (signet)")
           }
         >
-          {!payment && (role === "seller" || role === "observer") && (
+          {!payment && !expired && (role === "seller" || role === "observer") && (
             <p className="muted small">
               {role === "seller"
                 ? t("Esperando el pago del comprador a tu dirección.", "Waiting for the buyer's payment to your address.")
@@ -345,29 +330,29 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               onPaid={(txid) => setManual({ txid, sats: trade.satsDue, height: null })}
             />
           )}
-          {!payment && btcAddress && guestTaker && (
+          {!payment && btcAddress && !expired && guestTaker && (
             <details className="alt-pay">
               <summary>{t("¿Tienes tu propia wallet signet? Paga con QR", "Have your own signet wallet? Pay by QR")}</summary>
               <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
             </details>
           )}
-          {!payment && btcAddress && role === "buyer" && !guestTaker && (
+          {!payment && btcAddress && !expired && role === "buyer" && !guestTaker && (
             <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
           )}
-          {!payment && btcAddress && role === "unknown" && (
+          {!payment && btcAddress && !expired && role === "unknown" && (
             <details className="alt-pay">
               <summary>{t("Soy quien reservó este trade: ver cómo pagar", "I reserved this trade: show how to pay")}</summary>
               <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
             </details>
           )}
-          {!payment && (role === "buyer" || role === "unknown") && (
+          {!payment && !expired && (role === "buyer" || role === "unknown") && (
             <form
               className="inline-form"
               onSubmit={async (e) => {
                 e.preventDefault();
                 setManualError(null);
                 try {
-                  setManual(await paymentFromTxid(manualTxid.trim(), offer.btcScript));
+                  setManual(await paymentFromTxid(manualTxid.trim().toLowerCase(), offer.btcScript, trade.id));
                 } catch (err) {
                   setManualError(errorText(err, lang));
                 }
@@ -384,6 +369,14 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               </button>
               {manualError && <span className="action-error">{manualError}</span>}
             </form>
+          )}
+          {!payment && expired && (
+            <p className="muted small">
+              {t(
+                "No se probó un pago a tiempo. No pagues a este trade: el contrato ya no lo aceptaría.",
+                "No payment was proven in time. Do not pay into this trade: the contract would no longer accept it.",
+              )}
+            </p>
           )}
           {payment && (
             <p>
