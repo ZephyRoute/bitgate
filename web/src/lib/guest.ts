@@ -2,7 +2,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { TEST_NETWORK, p2wpkh, selectUTXO } from "@scure/btc-signer";
 import { pubECDSA, randomPrivateKeyBytes } from "@scure/btc-signer/utils.js";
 import { bytesToHex, hexToBytes } from "./bitcoin";
-import { addressUtxos, broadcastTx } from "./esplora";
+import { addressUtxos, broadcastTx, txStatus } from "./esplora";
 
 /**
  * Guest mode: a Stellar testnet account and a Bitcoin signet wallet that live
@@ -156,8 +156,38 @@ export async function guestBtcBalance(): Promise<number> {
 /** Rough fee for a one-input, two-output P2WPKH payment, for display. */
 export const GUEST_FEE_ESTIMATE = 141 * Number(FEE_RATE);
 
-/** Pays `sats` to `to` from the guest wallet and returns the txid. */
-export async function payFromGuest(to: string, sats: number): Promise<string> {
+const PAID_PREFIX = "bitgate.guest.paid.";
+const memoryPaid = new Map<string, string>();
+
+/** The txid this browser already sent for a trade from the guest wallet, if any. */
+export function guestPaymentFor(tradeId: bigint): string | null {
+  return memoryPaid.get(String(tradeId)) ?? load(PAID_PREFIX + tradeId);
+}
+
+function rememberPayment(tradeId: bigint, txid: string | null): void {
+  if (txid) memoryPaid.set(String(tradeId), txid);
+  else memoryPaid.delete(String(tradeId));
+  store(PAID_PREFIX + tradeId, txid);
+}
+
+/** True when an Esplora backend knows the transaction, in the mempool or in a block. */
+async function txKnown(txid: string): Promise<boolean> {
+  try {
+    await txStatus(txid);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pays `sats` to `to` from the guest wallet for `tradeId` and returns the txid. Pays at most once per
+ * trade: the txid is computed and remembered before the broadcast, so a slow or failed reply, a
+ * second click or a page reload returns the same payment instead of sending another one.
+ */
+export async function payFromGuest(to: string, sats: number, tradeId: bigint): Promise<string> {
+  const prior = guestPaymentFor(tradeId);
+  if (prior) return prior;
   const wallets = allSignetKeys();
   const address = wallets[0].address;
   const lists = await Promise.all(wallets.map((w) => addressUtxos(w.address)));
@@ -184,5 +214,16 @@ export async function payFromGuest(to: string, sats: number): Promise<string> {
     }
   }
   selected.tx.finalize();
-  return broadcastTx(selected.tx.hex);
+  const txid = selected.tx.id;
+  rememberPayment(tradeId, txid);
+  try {
+    await broadcastTx(selected.tx.hex);
+  } catch (e) {
+    // The broadcast can reach the network even when the reply fails or times out, and a second
+    // backend then answers "already known". Only a transaction nobody has seen is forgotten.
+    if (await txKnown(txid)) return txid;
+    rememberPayment(tradeId, null);
+    throw e;
+  }
+  return txid;
 }

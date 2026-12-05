@@ -36,11 +36,35 @@ export async function pickPayment(
   for (const tx of txs) {
     const height = tx.status.confirmed ? (tx.status.block_height ?? null) : null;
     if (height != null && height <= trade.btcHeightFloor) continue;
-    const out = tx.vout.find((o) => o.scriptpubkey === script && o.value >= trade.satsDue);
-    if (!out) continue;
+    // The contract reads only the first output to the script (Writz `find_output_value`), so a
+    // second, larger output to the same script does not count and must not count here either.
+    const out = tx.vout.find((o) => o.scriptpubkey === script);
+    if (!out || out.value < trade.satsDue) continue;
     const owner = await settledBy(tx.txid);
     if (owner != null && owner !== trade.id) continue;
     return { txid: tx.txid, sats: out.value, height };
   }
+  return null;
+}
+
+/**
+ * An unused payment to `script` mined above the floor of a reservation that lapsed, or still in the
+ * mempool. Someone may have paid that trade late; the next trade's floor is lower than this payment,
+ * so the escrow would accept it for the next trade too. Until it is settled or understood, nobody
+ * should reserve the offer: the new buyer could see someone else's payment as their own.
+ */
+export async function lateLapsedPayment(
+  txs: EsploraTx[],
+  script: string,
+  lapsed: PaymentTarget,
+  settledBy: SettledBy,
+): Promise<Payment | null> {
+  return pickPayment(txs, script, { ...lapsed, satsDue: 1 }, settledBy);
+}
+
+/** Why a payment the user names cannot settle `trade`, as an error name the UI knows, or null. */
+export function manualPaymentProblem(p: Payment, trade: PaymentTarget): string | null {
+  if (p.sats < trade.satsDue) return "Underpaid";
+  if (p.height != null && p.height <= trade.btcHeightFloor) return "PaymentPredatesTrade";
   return null;
 }

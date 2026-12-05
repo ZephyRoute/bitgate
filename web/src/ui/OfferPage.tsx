@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CONFIG } from "../config";
 import { scriptToAddress } from "../lib/bitcoin";
 import { fmtBtc, fmtDuration, fmtPct, fmtSats, fmtToken, fmtUsd, parseToken, usdPerBtc } from "../lib/format";
-import { cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, type Offer } from "../lib/stellar";
+import { addressTxs } from "../lib/esplora";
+import { lateLapsedPayment } from "../lib/payment";
+import { allOffers, cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, tradeForTxid, type Offer, type Trade } from "../lib/stellar";
 import { AccountLink, ActionButton, Badge, Countdown, ExtLink, Notice, Row, Spinner, VsMarket, errorText } from "./components";
 import { ShareOffer } from "./Guest";
 import { hasLapsedReservation, offerState, takeableAmount } from "../lib/offerState";
 import { offerRisk } from "../lib/offerSafety";
-import { isLightClientStale, lightClientLag } from "../lib/lightClient";
+import { isLightClientStale, lagAllowsReservation, lightClientLag } from "../lib/lightClient";
 import { ReadyGate } from "./Onboarding";
 import { go, useChain, useLang, usePoll, useWallet } from "./state";
 
@@ -27,6 +29,8 @@ export function OfferPage({ id }: { id: bigint }) {
     15_000,
     [String(offer.data?.activeTrade)],
   );
+  // Every offer, to refuse a reservation on a script another live offer shares (threat A1).
+  const offers = usePoll(allOffers, 60_000, []);
 
   if (offer.error) return <Notice kind="error">{errorText(offer.error, lang)}</Notice>;
   if (!offer.data) return <Spinner />;
@@ -39,7 +43,7 @@ export function OfferPage({ id }: { id: bigint }) {
   const price = usdPerBtc(o.satsPerToken);
   const isMaker = address === o.maker;
   const rep = reputation.data;
-  const risk = offerRisk(o);
+  const risk = offerRisk(o, offers.data ?? []);
 
   return (
     <div className="page-grid">
@@ -165,22 +169,81 @@ export function OfferPage({ id }: { id: bigint }) {
             )}
           </Notice>
         )}
-        {state === "open" && !isMaker && risk === null && lapsed && active.data && (
-          <Notice>
+        {state === "open" && !isMaker && risk === "script" && (
+          <Notice kind="error">
             {t(
-              `La reserva anterior (trade #${active.data.id}) venció sin pago. Al reservar, se cierra sola y su bono va al vendedor.`,
-              `The previous reservation (trade #${active.data.id}) ended unpaid. Reserving closes it automatically and its bond goes to the seller.`,
+              "La dirección Bitcoin de esta oferta no es de un tipo que BitGate pueda mostrar, pagar ni vigilar. No podrías probar tu pago, así que BitGate no permite reservarla.",
+              "This offer's Bitcoin address is not a type BitGate can show, pay or watch. You could not prove your payment, so BitGate does not let you reserve it.",
             )}
           </Notice>
         )}
-        {state === "open" && !isMaker && risk === null && (
-          <TakePanel offer={{ ...o, remaining: available }} />
+        {state === "open" && !isMaker && risk === "shared" && (
+          <Notice kind="error">
+            {t(
+              "Otra oferta abierta recibe pagos en la misma dirección Bitcoin. Un pago tuyo podría liquidar el trade de la otra oferta, así que BitGate no permite reservarla.",
+              "Another open offer receives payments at the same Bitcoin address. Your payment could settle the other offer's trade, so BitGate does not let you reserve it.",
+            )}
+          </Notice>
+        )}
+        {state === "open" && !isMaker && risk === null && !offers.data && (offers.error ? <Notice kind="error">{errorText(offers.error, lang)}</Notice> : <Spinner />)}
+        {state === "open" && !isMaker && risk === null && offers.data && (
+          <SafeToTake lapsedTrade={lapsed ? active.data ?? null : null} script={o.btcScript} address={btcAddress}>
+            <TakePanel offer={{ ...o, remaining: available }} />
+          </SafeToTake>
         )}
         {state === "open" && isMaker && (
           <Notice>{t("Esta es tu oferta. Compártela con compradores.", "This is your offer. Share it with buyers.")}</Notice>
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * Shows the take panel only once a lapsed reservation is known to have no late payment waiting. A
+ * payment for the lapsed trade mined after it was opened would also count for the next trade, so
+ * the next buyer could see it as their own. Fails closed while the check cannot run.
+ */
+function SafeToTake({
+  lapsedTrade,
+  script,
+  address,
+  children,
+}: {
+  lapsedTrade: Trade | null;
+  script: string;
+  address: string | null;
+  children: ReactNode;
+}) {
+  const { t, lang } = useLang();
+  const late = usePoll(
+    async () => (lapsedTrade && address ? lateLapsedPayment(await addressTxs(address), script, lapsedTrade, tradeForTxid) : null),
+    30_000,
+    [String(lapsedTrade?.id), address],
+  );
+  if (!lapsedTrade) return <>{children}</>;
+  if (late.error && late.data === undefined) return <Notice kind="error">{errorText(late.error, lang)}</Notice>;
+  if (late.data === undefined) return <Spinner />;
+  if (late.data) {
+    return (
+      <Notice kind="error">
+        {t(
+          `Hay un pago a esta dirección posterior a la reserva vencida (trade #${lapsedTrade.id}) que no liquidó ningún trade. Podría ser un pago tardío de ese comprador y contaría también para una reserva nueva, así que BitGate no permite reservar hasta que se aclare.`,
+          `There is a payment to this address made after the lapsed reservation (trade #${lapsedTrade.id}) that settled no trade. It may be that buyer's late payment and would also count for a new reservation, so BitGate does not let you reserve until it is cleared up.`,
+        )}
+      </Notice>
+    );
+  }
+  return (
+    <>
+      <Notice>
+        {t(
+          `La reserva anterior (trade #${lapsedTrade.id}) venció sin pago. Al reservar, se cierra sola y su bono va al vendedor.`,
+          `The previous reservation (trade #${lapsedTrade.id}) ended unpaid. Reserving closes it automatically and its bond goes to the seller.`,
+        )}
+      </Notice>
+      {children}
+    </>
   );
 }
 
@@ -191,6 +254,7 @@ function TakePanel({ offer }: { offer: Offer }) {
   const { lightClientTip, signetTip } = useChain();
   const lag = lightClientLag(lightClientTip, signetTip);
   const lightClientStale = isLightClientStale(lag);
+  const lagUnknown = !lightClientStale && !lagAllowsReservation(lag);
   // Start at 10 USDC, kept within the offer's limits.
   const clamp = (v: bigint) => (v < offer.minFill ? offer.minFill : v > offer.remaining ? offer.remaining : v);
   const [input, setInput] = useState(() => fmtToken(clamp(10n * offer.unit)).replace(/,/g, ""));
@@ -258,6 +322,14 @@ function TakePanel({ offer }: { offer: Offer }) {
           )}
         </Notice>
       )}
+      {lagUnknown && (
+        <p className="field-hint">
+          {t(
+            "Comprobando que el light client esté al día con signet antes de permitir la reserva…",
+            "Checking that the light client is caught up with signet before allowing the reservation…",
+          )}
+        </p>
+      )}
 
       <h3 className="mini-steps-title">{t("Qué pasa al reservar", "What happens when you reserve")}</h3>
       <ol className="mini-steps">
@@ -289,7 +361,7 @@ function TakePanel({ offer }: { offer: Offer }) {
 
       <ReadyGate needUsdc={bond}>
         <ActionButton
-          disabled={!valid || lightClientStale}
+          disabled={!valid || !lagAllowsReservation(lag)}
           onRun={async () => {
             const { tradeId } = await takeOffer(address!, offer.id, amount!);
             await refreshAccount();

@@ -77,6 +77,18 @@ const ERROR_TEXT: Record<string, [string, string]> = {
   HeaderNotFound: ["El bloque no está en el light client.", "The block is not in the light client."],
   MerkleProofInvalid: ["La prueba Merkle no es válida.", "The Merkle proof is invalid."],
   NotOnBestChain: ["El bloque quedó huérfano.", "The block was orphaned."],
+  BlockNotAfterCheckpoint: [
+    "El bloque es anterior al punto de partida del light client, así que no se puede probar.",
+    "The block is older than the light client's starting point, so it cannot be proven.",
+  ],
+  ReorgPending: [
+    "El light client está procesando una reorganización de Bitcoin. Vuelve a intentar en unos minutos.",
+    "The light client is processing a Bitcoin reorg. Try again in a few minutes.",
+  ],
+  ReorgTooDeep: [
+    "El light client rechazó una reorganización demasiado profunda. Avísale al equipo.",
+    "The light client rejected a reorg that is too deep. Let the team know.",
+  ],
   VarialMissing: [
     "Instala la extensión Varial (antes Freighter) desde varialwallet.com y vuelve a intentar.",
     "Install the Varial extension (formerly Freighter) from varialwallet.com and try again.",

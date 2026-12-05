@@ -1,7 +1,8 @@
+import { chainNow } from "./clock";
 import type { Offer, Trade } from "./stellar";
 
 /** True when the offer's reservation is `active` and its window has ended. */
-export function hasLapsedReservation(o: Offer, active: Trade | null | undefined, now = Math.floor(Date.now() / 1000)): boolean {
+export function hasLapsedReservation(o: Offer, active: Trade | null | undefined, now = chainNow()): boolean {
   return (
     o.activeTrade != null &&
     active != null &&
@@ -16,7 +17,7 @@ export function hasLapsedReservation(o: Offer, active: Trade | null | undefined,
  * first and its USDC goes back to the offer. Pass the reservation's trade when
  * it is known so the offer shows as open again.
  */
-export function offerState(o: Offer, active?: Trade | null, now = Math.floor(Date.now() / 1000)): "open" | "busy" | "closed" {
+export function offerState(o: Offer, active?: Trade | null, now = chainNow()): "open" | "busy" | "closed" {
   const lapsed = hasLapsedReservation(o, active, now);
   if (o.activeTrade != null && !lapsed) return "busy";
   if (o.cancelled) return "closed";
@@ -25,6 +26,6 @@ export function offerState(o: Offer, active?: Trade | null, now = Math.floor(Dat
 }
 
 /** USDC a buyer can take now, counting what a lapsed reservation gives back. */
-export function takeableAmount(o: Offer, active?: Trade | null, now = Math.floor(Date.now() / 1000)): bigint {
+export function takeableAmount(o: Offer, active?: Trade | null, now = chainNow()): bigint {
   return !o.cancelled && hasLapsedReservation(o, active, now) ? o.remaining + active!.amount : o.remaining;
 }

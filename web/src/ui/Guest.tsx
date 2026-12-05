@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtSats, fmtToken, fmtUsd, usdPerBtc } from "../lib/format";
-import { GUEST_FEE_ESTIMATE, guestBtcAddress, guestBtcBalance, payFromGuest } from "../lib/guest";
+import { GUEST_FEE_ESTIMATE, guestBtcAddress, guestBtcBalance, guestPaymentFor, payFromGuest } from "../lib/guest";
 import type { Offer } from "../lib/stellar";
 import { ActionButton, CopyButton, ExtLink } from "./components";
 import { useLang, usePoll, useWallet } from "./state";
@@ -36,8 +36,24 @@ export function GuestButton({ small = false, secondary = false }: { small?: bool
  * Pays a trade from the guest signet wallet in this browser, or shows how to
  * fund it. `onPaid` gets the broadcast txid.
  */
-export function GuestPay({ to, sats, onPaid }: { to: string; sats: number; onPaid: (txid: string) => void }) {
+export function GuestPay({
+  to,
+  sats,
+  tradeId,
+  onPaid,
+}: {
+  to: string;
+  sats: number;
+  tradeId: bigint;
+  onPaid: (txid: string) => void;
+}) {
   const { t } = useLang();
+  // Already paid from this browser (before a reload, or while the address scan lags): hand the
+  // txid back instead of offering to pay again.
+  const prior = guestPaymentFor(tradeId);
+  useEffect(() => {
+    if (prior) onPaid(prior);
+  }, [prior, onPaid]);
   const address = guestBtcAddress();
   const balance = usePoll(guestBtcBalance, 15_000, [address]);
   const need = sats + GUEST_FEE_ESTIMATE;
@@ -51,8 +67,10 @@ export function GuestPay({ to, sats, onPaid }: { to: string; sats: number; onPai
           {t("Saldo", "Balance")}: {balance.data == null ? "…" : fmtSats(balance.data)} sats
         </span>
       </div>
-      {enough ? (
-        <ActionButton onRun={async () => onPaid(await payFromGuest(to, sats))}>
+      {prior ? (
+        <p className="small">{t("Ya pagaste este trade desde esta wallet. Buscando el pago…", "You already paid this trade from this wallet. Looking for the payment…")}</p>
+      ) : enough ? (
+        <ActionButton onRun={async () => onPaid(await payFromGuest(to, sats, tradeId))}>
           {t(`Pagar ${fmtSats(sats)} sats ahora`, `Pay ${fmtSats(sats)} sats now`)}
         </ActionButton>
       ) : (

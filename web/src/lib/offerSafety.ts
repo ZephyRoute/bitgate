@@ -1,4 +1,5 @@
 import { CONFIG } from "../config";
+import { scriptToAddress } from "./bitcoin";
 
 /**
  * Checks the app runs on an offer before it lists it or lets anyone reserve it.
@@ -10,8 +11,24 @@ import { CONFIG } from "../config";
  * - `window`: the window to pay is too short for the confirmations the offer requires. The payment
  *   cannot be proven before the deadline, the reservation expires, and the buyer loses the sats and
  *   the bond to the maker.
+ * - `script`: the seller's Bitcoin script is not a segwit address the app can show, pay or watch. The
+ *   contract only checks its length, so a buyer could reserve and then have no way to pay or prove.
+ * - `shared`: another live offer receives at the same script. The contract settles a trade with any
+ *   payment to the script, so one buyer's payment could settle the other offer's trade (threat A1).
  */
-export type OfferRisk = "token" | "window";
+export type OfferRisk = "token" | "window" | "script" | "shared";
+
+/** The offer fields the checks read. */
+export interface RiskInput {
+  id?: bigint;
+  token: string;
+  minConfirmations: number;
+  windowSecs: number;
+  btcScript?: string;
+  remaining?: bigint;
+  activeTrade?: bigint | null;
+  cancelled?: boolean;
+}
 
 /** Time allowed per required confirmation. Signet targets 10 minutes; this leaves room for slow blocks. */
 export const SECS_PER_CONFIRMATION = 20 * 60;
@@ -23,8 +40,23 @@ export function minWindowFor(confirmations: number): number {
   return confirmations * SECS_PER_CONFIRMATION + PAYMENT_MARGIN_SECS;
 }
 
-export function offerRisk(offer: { token: string; minConfirmations: number; windowSecs: number }): OfferRisk | null {
+/** An offer that can still take a reservation or has one in progress. */
+function isLive(o: RiskInput): boolean {
+  return !o.cancelled && ((o.remaining ?? 0n) > 0n || o.activeTrade != null);
+}
+
+/**
+ * The first risk found, or null when the offer is safe to list and reserve. `all` is every offer
+ * on the escrow, for the shared-script check; leave it out where only one offer is known.
+ */
+export function offerRisk(offer: RiskInput, all: readonly RiskInput[] = []): OfferRisk | null {
   if (offer.token !== CONFIG.usdcId) return "token";
   if (offer.windowSecs < minWindowFor(offer.minConfirmations)) return "window";
+  if (offer.btcScript != null && scriptToAddress(offer.btcScript) == null) return "script";
+  if (offer.btcScript != null) {
+    const script = offer.btcScript.toLowerCase();
+    const shared = all.some((o) => o.id !== offer.id && o.btcScript?.toLowerCase() === script && isLive(o));
+    if (shared) return "shared";
+  }
   return null;
 }

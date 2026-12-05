@@ -1,4 +1,5 @@
 import {
+  NotFoundError,
   Account,
   Address,
   Asset,
@@ -113,8 +114,12 @@ export const ESCROW_ERRORS: Record<number, string> = {
   25: "Overflow",
 };
 
-/** Writz bitcoin-spv error codes a verify_transaction caller can hit. */
+/**
+ * Writz bitcoin-spv error codes a verify_transaction caller can hit, from the interface of the
+ * deployed light client (the redeploys added the reorg and header TTL codes, 25 to 30).
+ */
 export const SPV_ERRORS: Record<number, string> = {
+  1: "NoHeaders",
   2: "InsufficientConfirmations",
   3: "ZeroMinConfirmations",
   5: "MerkleProofInvalid",
@@ -123,6 +128,9 @@ export const SPV_ERRORS: Record<number, string> = {
   22: "HeaderNotFound",
   23: "NotOnBestChain",
   24: "BlockNotAfterCheckpoint",
+  25: "ReorgTooDeep",
+  29: "ReorgPending",
+  30: "TimestampNotAfterMedianTimePast",
 };
 
 /** An error with the contract's own name for it, when there is one. */
@@ -244,6 +252,9 @@ export interface Sent {
   result: unknown;
 }
 
+/** Time bound of every transaction the app builds, in seconds. */
+const TX_TIMEOUT_SECS = 180;
+
 /**
  * Signs as `source` (in the browser for the guest account, with Varial
  * otherwise), submits and waits for the result.
@@ -266,7 +277,14 @@ async function submit(tx: ReturnType<TransactionBuilder["build"]>, source: strin
   if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
     throw new Error(`Transaction ${sent.status.toLowerCase()}`);
   }
-  const done = await server.pollTransaction(sent.hash, { attempts: 40 });
+  // Keep asking until the transaction lands or can no longer land: every transaction here is
+  // built with a 180 s time bound, so "not found" before that only means "not yet". Giving up
+  // earlier would report a failure that did not happen, and a retry would lock USDC twice.
+  const giveUpAt = Date.now() + (TX_TIMEOUT_SECS + 15) * 1000;
+  let done = await server.pollTransaction(sent.hash, { attempts: 40 });
+  while (done.status === rpc.Api.GetTransactionStatus.NOT_FOUND && Date.now() < giveUpAt) {
+    done = await server.pollTransaction(sent.hash, { attempts: 10 });
+  }
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     throw new Error(`Transaction failed: ${done.status}`);
   }
@@ -284,7 +302,7 @@ async function invokeEscrow(source: string, method: string, args: xdr.ScVal[]): 
       networkPassphrase: CONFIG.networkPassphrase,
     })
       .addOperation(new Contract(CONFIG.escrowId).call(method, ...args))
-      .setTimeout(180)
+      .setTimeout(TX_TIMEOUT_SECS)
       .build();
     // Simulation first: a contract error surfaces here, before the wallet opens.
     const prepared = await server.prepareTransaction(tx);
@@ -339,6 +357,25 @@ export async function quote(offerId: bigint, amount: bigint): Promise<number> {
 export async function getFeeBps(): Promise<number> {
   const c = (await readEscrow("get_config")) as Record<string, unknown>;
   return Number(c.fee_bps);
+}
+
+/** Close time of the latest ledger, in Unix seconds: the clock the contract checks deadlines with. */
+export async function ledgerCloseTime(): Promise<number> {
+  return Number((await server.getLatestLedger()).closeTime);
+}
+
+let spvCache: { id: string; at: number } | null = null;
+
+/**
+ * The light client the escrow verifies payments with, read from the contract itself. The app
+ * checks the light client lag and proofs against this one, so after an admin `set_spv` it keeps
+ * looking at the verifier that actually decides, not at the one written in config.ts.
+ */
+export async function escrowSpv(): Promise<string> {
+  if (spvCache && Date.now() - spvCache.at < 60_000) return spvCache.id;
+  const c = (await readEscrow("get_config")) as Record<string, unknown>;
+  spvCache = { id: String(c.spv), at: Date.now() };
+  return spvCache.id;
 }
 
 /** Every offer, newest first. Fine for a testnet market of a few hundred. */
@@ -411,7 +448,7 @@ export async function cancelOffer(maker: string, offerId: bigint): Promise<strin
 // ── Writz bitcoin-spv ───────────────────────────────────────────────────────
 
 export async function bestTip(): Promise<BestTip | null> {
-  const tip = (await simulate(CONFIG.spvId, "get_best_tip", [])) as
+  const tip = (await simulate(await escrowSpv(), "get_best_tip", [])) as
     | { height: number; hash: Uint8Array }
     | null
     | undefined;
@@ -427,7 +464,7 @@ export async function verifyWithWritz(
   minConfirmations: number,
 ): Promise<SpvVerification> {
   try {
-    const r = (await simulate(CONFIG.spvId, "verify_transaction", [
+    const r = (await simulate(await escrowSpv(), "verify_transaction", [
       ...proofArgs(proof),
       u32(minConfirmations),
     ])) as Record<string, unknown>;
@@ -509,8 +546,11 @@ export async function accountState(address: string): Promise<AccountState> {
       }
     }
     return { exists: true, xlm, usdc };
-  } catch {
-    return { exists: false, xlm: 0, usdc: null };
+  } catch (e) {
+    // Only a 404 means the account does not exist. Any other failure (Horizon down, a timeout) is
+    // rethrown, so the app does not ask Friendbot to fund an account that already exists.
+    if (e instanceof NotFoundError) return { exists: false, xlm: 0, usdc: null };
+    throw e;
   }
 }
 
@@ -518,7 +558,7 @@ export async function addUsdcTrustline(address: string): Promise<string> {
   const account = await horizon.loadAccount(address);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: CONFIG.networkPassphrase })
     .addOperation(Operation.changeTrust({ asset: USDC }))
-    .setTimeout(180)
+    .setTimeout(TX_TIMEOUT_SECS)
     .build();
   return (await submit(tx, address)).hash;
 }
@@ -543,7 +583,7 @@ export async function buyTestUsdc(address: string, usdc: number): Promise<string
         ),
       }),
     )
-    .setTimeout(180)
+    .setTimeout(TX_TIMEOUT_SECS)
     .build();
   return (await submit(tx, address)).hash;
 }

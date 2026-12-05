@@ -24,6 +24,36 @@ describe("offerRisk", () => {
   });
 });
 
+describe("offerRisk on the seller's script", () => {
+  const p2wpkh = "0014" + "11".repeat(20);
+  const live = { ...usdcOffer, id: 1n, btcScript: p2wpkh, remaining: 10n, activeTrade: null, cancelled: false };
+
+  it("accepts a segwit script used by no other live offer", () => {
+    expect(offerRisk(live, [live])).toBeNull();
+  });
+
+  it("flags a script the app cannot pay or watch", () => {
+    expect(offerRisk({ ...live, btcScript: "76a914" + "00".repeat(20) + "88ac" })).toBe("script");
+  });
+
+  it("flags a script another live offer receives at, on both offers", () => {
+    const other = { ...live, id: 2n, btcScript: p2wpkh.toUpperCase() };
+    expect(offerRisk(live, [live, other])).toBe("shared");
+    expect(offerRisk(other, [live, other])).toBe("shared");
+  });
+
+  it("counts a sold-out offer with a reservation in progress as live", () => {
+    const reserved = { ...live, id: 2n, remaining: 0n, activeTrade: 7n };
+    expect(offerRisk(live, [live, reserved])).toBe("shared");
+  });
+
+  it("ignores cancelled and sold-out offers at the same script", () => {
+    const cancelled = { ...live, id: 2n, cancelled: true };
+    const soldOut = { ...live, id: 3n, remaining: 0n };
+    expect(offerRisk(live, [live, cancelled, soldOut])).toBeNull();
+  });
+});
+
 describe("minWindowFor", () => {
   it("allows 20 minutes per confirmation plus 30 minutes", () => {
     expect(minWindowFor(1)).toBe(50 * 60);
