@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addressToScript } from "../lib/bitcoin";
 import { fmtSats, fmtToken, fmtUsd, parseToken, satsPerTokenFor, usdPerBtc } from "../lib/format";
 import { commitGuestReceive, guestReceiveAddress } from "../lib/guest";
@@ -28,6 +28,12 @@ export function CreateOffer() {
   const [btcAddress, setBtcAddress] = useState(suggested);
   const [amountIn, setAmountIn] = useState("100");
   const [priceIn, setPriceIn] = useState("");
+  const [priceTouched, setPriceTouched] = useState(false);
+  // Start from the testnet reference price once it loads, so the field holds a
+  // real value instead of a placeholder that only looks filled in.
+  useEffect(() => {
+    if (oracle && !priceTouched && priceIn === "") setPriceIn(String(Math.round(oracle.usdPerBtc)));
+  }, [oracle, priceTouched, priceIn]);
   const [minFillIn, setMinFillIn] = useState("5");
   const [confirmations, setConfirmations] = useState(1);
   const [windowSecs, setWindowSecs] = useState(7_200);
@@ -143,16 +149,19 @@ export function CreateOffer() {
           <div className="input-unit">
             <input
               inputMode="decimal"
-              placeholder={oracle ? String(Math.round(oracle.usdPerBtc)) : "80000"}
+              placeholder="80000"
               value={priceIn}
-              onChange={(e) => setPriceIn(e.target.value.replace(/[^0-9.]/g, ""))}
+              onChange={(e) => {
+                setPriceTouched(true);
+                setPriceIn(e.target.value.replace(/[^0-9.]/g, ""));
+              }}
             />
             <span>USD / BTC</span>
           </div>
           <span className="field-hint">
             {satsPerToken && (
               <>
-                = {String(satsPerToken)} sats {t("por USDC", "per USDC")} ({fmtUsd(usdPerBtc(satsPerToken))})
+                = {fmtSats(Number(satsPerToken))} sats {t("por USDC", "per USDC")} ({fmtUsd(usdPerBtc(satsPerToken))})
               </>
             )}
             {oracle && satsPerToken && (
@@ -199,6 +208,20 @@ export function CreateOffer() {
             "If a buyer reserves and does not pay in time, their bond is yours. Nobody can block your offer for free.",
           )}
         </p>
+        <ul className="field-hint hint-list">
+          <li>
+            {t(
+              "Confirmaciones: cuántos bloques de Bitcoin deben pasar sobre el pago antes de liberar el USDC. Más es más seguro; cada bloque tarda unos 10 minutos.",
+              "Confirmations: how many Bitcoin blocks must pass over the payment before the USDC is released. More is safer; each block takes about 10 minutes.",
+            )}
+          </li>
+          <li>
+            {t(
+              "Ventana para pagar: el tiempo que tiene el comprador para pagar y liberar. Solo se ofrecen ventanas que alcanzan para las confirmaciones elegidas.",
+              "Time to pay: how long the buyer has to pay and release. Only windows long enough for the chosen confirmations are offered.",
+            )}
+          </li>
+        </ul>
 
         {problems.length > 0 && (btcAddress || amountIn) && (
           <Notice kind="warn">

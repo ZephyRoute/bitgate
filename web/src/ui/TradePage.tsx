@@ -120,6 +120,7 @@ export function TradePage({ id }: { id: bigint }) {
 function Settled({ trade, offer }: { trade: Trade; offer: Offer }) {
   const { t } = useLang();
   const txid = trade.btcTxid ? reverseHex(trade.btcTxid) : null;
+  const received = trade.amount - trade.fee + trade.bond;
   return (
     <>
       <h2 className="ok-title">✓ {t("Liquidado", "Settled")}</h2>
@@ -130,12 +131,35 @@ function Settled({ trade, offer }: { trade: Trade; offer: Offer }) {
         )}{" "}
         <a href="#/how/trust">{t("En qué se confía", "What you trust")}</a>
       </p>
+
+      <dl className="facts summary">
+        <Row label={t("USDC comprado", "USDC bought")}>{fmtToken(trade.amount)} USDC</Row>
+        <Row label={t("Bono devuelto", "Bond returned")}>+ {fmtToken(trade.bond)} USDC</Row>
+        <Row label={t("Comisión del protocolo", "Protocol fee")}>− {fmtToken(trade.fee)} USDC</Row>
+        <Row label={t("Recibió el comprador", "Buyer received")}>
+          <strong>{fmtToken(received)} USDC</strong>
+        </Row>
+      </dl>
+
       <dl className="facts">
         {txid && (
           <Row label={t("Pago Bitcoin", "Bitcoin payment")}>
-            <ExtLink href={CONFIG.explorer.btcTx(txid)}>
-              <span className="mono break">{txid}</span>
-            </ExtLink>
+            <span className="txid-cell">
+              <ExtLink href={CONFIG.explorer.btcTx(txid)}>
+                <span className="mono" title={txid}>
+                  {txid.slice(0, 10)}…{txid.slice(-6)}
+                </span>
+              </ExtLink>
+              <CopyButton value={txid} label={t("Copiar txid", "Copy txid")} />
+            </span>
+          </Row>
+        )}
+        {trade.satsPaid != null && (
+          <Row label={t("Sats pagados", "Sats paid")}>
+            {fmtSats(trade.satsPaid)} sats{" "}
+            <span className="muted">
+              ({t("se pedían", "due")} {fmtSats(trade.satsDue)})
+            </span>
           </Row>
         )}
         {trade.btcBlockHeight != null && (
@@ -143,13 +167,19 @@ function Settled({ trade, offer }: { trade: Trade; offer: Offer }) {
             <ExtLink href={CONFIG.explorer.btcBlock(trade.btcBlockHeight)}>#{trade.btcBlockHeight.toLocaleString("en-US")}</ExtLink>
           </Row>
         )}
-        {trade.satsPaid != null && <Row label={t("Sats pagados", "Sats paid")}>{fmtSats(trade.satsPaid)}</Row>}
-        <Row label={t("USDC al comprador", "USDC to the buyer")}>{fmtToken(trade.amount - trade.fee + trade.bond)}</Row>
-        <Row label={t("Comisión", "Fee")}>{fmtToken(trade.fee)} USDC</Row>
         <Row label={t("Escrow", "Escrow")}>
           <ExtLink href={CONFIG.explorer.stellarContract(CONFIG.escrowId)}>{t("eventos en stellar.expert", "events on stellar.expert")}</ExtLink>
         </Row>
       </dl>
+
+      <ol className="steps compact-steps">
+        <Step state="done" index={1} title={t("Reservado en Stellar", "Reserved on Stellar")} />
+        <Step state="done" index={2} title={t("Pagado en Bitcoin (signet)", "Paid on Bitcoin (signet)")} />
+        <Step state="done" index={3} title={t("Confirmado en el light client de Writz", "Confirmed in the Writz light client")} />
+        <Step state="done" index={4} title={t("Prueba SPV verificada por Writz", "SPV proof verified by Writz")} />
+        <Step state="done" index={5} title={t("USDC liberado al comprador", "USDC released to the buyer")} />
+      </ol>
+
       <p className="muted small">
         {t("Oferta", "Offer")} #{String(offer.id)} · {t("busca el evento", "look for the")} <span className="mono">trade_settled</span>{" "}
         {t("con este txid en el explorador.", "event with this txid in the explorer.")}
