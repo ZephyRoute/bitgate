@@ -26,7 +26,7 @@ export function ReadyGate({ needUsdc, children }: { needUsdc: bigint; children: 
         <div className="gate-actions">
           <GuestButton />
           <button className="btn btn-ghost" onClick={connect} disabled={connecting}>
-            {t("Usar Varial", "Use Varial")}
+            {t("Usar mi wallet de Stellar", "Use my Stellar wallet")}
           </button>
         </div>
         {error && <Notice kind="error">{errorText(new Error(error), lang)}</Notice>}

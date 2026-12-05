@@ -13,7 +13,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import * as varial from "@stellar/varial-sdk";
+import { connectStellarWallet, restoreStellarWallet, signWithStellarWallet } from "./wallets";
 import { CONFIG } from "../config";
 import { bytesToHex, hexToBytes } from "./bitcoin";
 import { guestSigner } from "./guest";
@@ -245,8 +245,8 @@ export interface Sent {
 }
 
 /**
- * Signs as `source` (in the browser for the guest account, with Varial
- * otherwise), submits and waits for the result.
+ * Signs as `source` (in the browser for the guest account, with the connected
+ * Stellar wallet otherwise), submits and waits for the result.
  */
 async function submit(tx: ReturnType<TransactionBuilder["build"]>, source: string): Promise<Sent> {
   let final: ReturnType<TransactionBuilder["build"]> | ReturnType<typeof TransactionBuilder.fromXDR>;
@@ -255,12 +255,8 @@ async function submit(tx: ReturnType<TransactionBuilder["build"]>, source: strin
     tx.sign(guest);
     final = tx;
   } else {
-    const signed = await varial.signTransaction(tx.toXDR(), {
-      networkPassphrase: CONFIG.networkPassphrase,
-      address: source,
-    });
-    if (signed.error) throw new Error(signed.error.message ?? "Varial refused to sign");
-    final = TransactionBuilder.fromXDR(signed.signedTxXdr, CONFIG.networkPassphrase);
+    const signed = await signWithStellarWallet(tx.toXDR(), source);
+    final = TransactionBuilder.fromXDR(signed, CONFIG.networkPassphrase);
   }
   const sent = await server.sendTransaction(final);
   if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
@@ -459,25 +455,14 @@ export async function reflectorBtcPrice(): Promise<OraclePrice | null> {
 
 // ── Wallet and USDC ─────────────────────────────────────────────────────────
 
-export async function connectWallet(): Promise<string> {
-  const connected = await varial.isConnected();
-  if (!connected.isConnected) throw new Error("VarialMissing");
-  const access = await varial.requestAccess();
-  if (access.error) throw new Error(access.error.message ?? "Access refused");
-  const network = await varial.getNetworkDetails();
-  if (network.networkPassphrase !== CONFIG.networkPassphrase) throw new Error("WrongNetwork");
-  return access.address;
+/** Opens the wallet picker (Stellar Wallets Kit) and returns the address. */
+export function connectWallet(): Promise<string> {
+  return connectStellarWallet();
 }
 
-export async function knownWalletAddress(): Promise<string | null> {
-  try {
-    const allowed = await varial.isAllowed();
-    if (!allowed.isAllowed) return null;
-    const { address } = await varial.getAddress();
-    return address || null;
-  } catch {
-    return null;
-  }
+/** The wallet address from an earlier visit, or null. Never prompts. */
+export function knownWalletAddress(): Promise<string | null> {
+  return restoreStellarWallet();
 }
 
 export interface AccountState {

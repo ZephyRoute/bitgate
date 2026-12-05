@@ -11,9 +11,9 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
     "@scure/btc-signer": "2.4.1",
     "@stellar/stellar-sdk": "16.4.1",
-    "@stellar/varial-sdk": "7.0.0",
     "bech32": "2.0.0",
     "qrcode": "1.5.4",
     "react": "19.3.1",
