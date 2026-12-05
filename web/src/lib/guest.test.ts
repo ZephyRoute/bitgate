@@ -19,6 +19,7 @@ const {
   guestBtcBalance,
   guestPaymentFor,
   guestReceiveAddress,
+  resumeGuestPayment,
   guestSigner,
   payFromGuest,
   saveWalletMode,
@@ -133,6 +134,15 @@ describe("guest payments are sent at most once per trade", () => {
     broadcast.mockRejectedValue(new Error("Broadcast rejected"));
     await expect(payFromGuest(MAKER, 2_500, 12n)).rejects.toThrow("Broadcast rejected");
     expect(guestPaymentFor(12n, MAKER, 2_500)).toBeNull();
+  });
+
+  it("forgets a lost payment that can no longer be sent, so the buyer can pay again", async () => {
+    funded();
+    await payFromGuest(MAKER, 2_500, 14n);
+    status.mockRejectedValue(new Error("not found"));
+    broadcast.mockRejectedValue(new Error("bad-txns-inputs-missingorspent"));
+    expect(await resumeGuestPayment(MAKER, 2_500, 14n)).toBeNull();
+    expect(guestPaymentFor(14n, MAKER, 2_500)).toBeNull();
   });
 
   it("sends the same signed transaction again when the network lost it", async () => {

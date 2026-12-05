@@ -5,7 +5,7 @@ import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin"
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
 import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
 import { manualPaymentProblem, pickPayment, type Payment } from "../lib/payment";
-import { offerRisk } from "../lib/offerSafety";
+import { sharesScript } from "../lib/offerSafety";
 import { ProofNotReady, getProof, type Proof } from "../lib/proof";
 import {
   allOffers,
@@ -238,7 +238,7 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   // otherwise settle a duplicate offer's trade with this payment (threat A1). Checked again every
   // minute, because a duplicate can appear after the reservation. Hidden while the check loads.
   const offers = usePoll(allOffers, 60_000, []);
-  const sharedNow = offers.data ? offerRisk(offer, offers.data) === "shared" : null;
+  const sharedNow = offers.data ? sharesScript(offer, offers.data) : null;
   const payAddress = sharedNow === false ? btcAddress : null;
   const expired = now > trade.deadline;
 

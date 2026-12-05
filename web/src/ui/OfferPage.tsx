@@ -4,7 +4,7 @@ import { scriptToAddress } from "../lib/bitcoin";
 import { fmtBtc, fmtDuration, fmtPct, fmtSats, fmtToken, fmtUsd, parseToken, usdPerBtc } from "../lib/format";
 import { addressTxs } from "../lib/esplora";
 import { unclaimedFreshPayment } from "../lib/payment";
-import { allOffers, cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, tradeForTxid, type Offer, type Trade } from "../lib/stellar";
+import { allOffers, bestTip, cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, tradeForTxid, type Offer, type Trade } from "../lib/stellar";
 import { AccountLink, ActionButton, Badge, Countdown, ExtLink, Notice, Row, Spinner, VsMarket, errorText } from "./components";
 import { ShareOffer } from "./Guest";
 import { hasLapsedReservation, offerState, takeableAmount } from "../lib/offerState";
@@ -226,6 +226,12 @@ function SafeToTake({
     [address, lightClientTip],
   );
   if (late.error && late.data === undefined) return <Notice kind="error">{errorText(late.error, lang)}</Notice>;
+  if (lightClientTip == null)
+    return (
+      <p className="field-hint">
+        {t("Esperando la altura del light client para comprobar pagos sin usar…", "Waiting for the light client height to check for unused payments…")}
+      </p>
+    );
   if (late.data === undefined) return <Spinner />;
   if (late.data) {
     return (
@@ -253,6 +259,7 @@ function SafeToTake({
 
 function TakePanel({ offer }: { offer: Offer }) {
   const { t } = useLang();
+  const btcAddress = scriptToAddress(offer.btcScript);
   const { address, refreshAccount } = useWallet();
   const fee = usePoll(getFeeBps, 0, []);
   const { lightClientTip, signetTip } = useChain();
@@ -371,6 +378,27 @@ function TakePanel({ offer }: { offer: Offer }) {
             // appeared since the page loaded.
             const fresh = await allOffers();
             const current = fresh.find((o) => o.id === offer.id);
+            const tip = (await bestTip())?.height;
+            const late =
+              btcAddress && tip != null
+                ? await unclaimedFreshPayment(await addressTxs(btcAddress), offer.btcScript, tip, tradeForTxid)
+                : undefined;
+            if (late === undefined) {
+              throw new Error(
+                t(
+                  "No se pudo confirmar que no haya un pago sin usar a la dirección de esta oferta. Vuelve a intentar en un momento.",
+                  "Could not confirm there is no unused payment to this offer's address. Try again in a moment.",
+                ),
+              );
+            }
+            if (late) {
+              throw new Error(
+                t(
+                  "Apareció un pago sin usar a la dirección de esta oferta que contaría para tu reserva. BitGate no permite reservar hasta que se aclare.",
+                  "An unused payment to this offer's address appeared that would count for your reservation. BitGate does not let you reserve until it is cleared up.",
+                ),
+              );
+            }
             if (!current || offerRisk(current, fresh) !== null) {
               throw new Error(
                 t(

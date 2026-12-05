@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fmtSats, fmtToken, fmtUsd, usdPerBtc } from "../lib/format";
-import { GUEST_FEE_ESTIMATE, guestBtcAddress, guestBtcBalance, guestPaymentFor, payFromGuest } from "../lib/guest";
+import { GUEST_FEE_ESTIMATE, guestBtcAddress, guestBtcBalance, payFromGuest, resumeGuestPayment } from "../lib/guest";
 import type { Offer } from "../lib/stellar";
 import { ActionButton, CopyButton, ExtLink } from "./components";
 import { useLang, usePoll, useWallet } from "./state";
@@ -48,12 +48,23 @@ export function GuestPay({
   onPaid: (txid: string) => void;
 }) {
   const { t } = useLang();
-  // Already paid from this browser (before a reload, or while the address scan lags): hand the
-  // txid back instead of offering to pay again.
-  const prior = guestPaymentFor(tradeId, to, sats);
+  // Already paid from this browser (before a reload, or while the address scan lags): confirm the
+  // payment with the network, resending the same transaction if it was lost, and hand the txid back
+  // instead of offering to pay again. "checking" until that answer arrives.
+  const [prior, setPrior] = useState<string | null | "checking">("checking");
   useEffect(() => {
-    if (prior) onPaid(prior);
-  }, [prior, onPaid]);
+    let alive = true;
+    resumeGuestPayment(to, sats, tradeId)
+      .then((txid) => {
+        if (!alive) return;
+        setPrior(txid ?? null);
+        if (txid) onPaid(txid);
+      })
+      .catch(() => alive && setPrior(null));
+    return () => {
+      alive = false;
+    };
+  }, [to, sats, tradeId, onPaid]);
   const address = guestBtcAddress();
   const balance = usePoll(guestBtcBalance, 15_000, [address]);
   const need = sats + GUEST_FEE_ESTIMATE;
@@ -67,7 +78,9 @@ export function GuestPay({
           {t("Saldo", "Balance")}: {balance.data == null ? "…" : fmtSats(balance.data)} sats
         </span>
       </div>
-      {prior ? (
+      {prior === "checking" ? (
+        <p className="small">{t("Comprobando si ya pagaste este trade…", "Checking whether you already paid this trade…")}</p>
+      ) : prior ? (
         <p className="small">{t("Ya pagaste este trade desde esta wallet. Buscando el pago…", "You already paid this trade from this wallet. Looking for the payment…")}</p>
       ) : enough ? (
         <ActionButton onRun={async () => onPaid(await payFromGuest(to, sats, tradeId))}>
