@@ -151,7 +151,7 @@ cargo build --locked --release --target wasm32v1-none -p bitgate-escrow
 sha256sum target/wasm32v1-none/release/bitgate_escrow.wasm
 ```
 
-CI prints the same hash on every run. The escrow live on testnet was deployed before the toolchain was pinned, so its WASM does not rebuild byte for byte from this tree; the next deployment records its commit and hash here.
+CI prints this hash on every run. The reference build is Linux with the pinned toolchain, as in CI: other systems can embed different paths and give a different hash. The escrow live on testnet was deployed before the toolchain was pinned, so its WASM does not rebuild from this tree; the next deployment records its commit and hash here.
 
 Web app (Varial, formerly Freighter, on Testnet):
 
