@@ -1,12 +1,25 @@
-# BitGate
+<p align="center">
+  <img src="docs/img/logo.svg" alt="BitGate" width="300">
+</p>
 
-**Peer-to-peer Bitcoin-for-USDC escrow on Stellar, settled by a Writz `bitcoin-spv` proof.**
-No bridge, no custodian, no wrapped BTC, and neither side has to send first.
+<h3 align="center">Peer-to-peer Bitcoin-for-USDC escrow on Stellar, settled by a Writz <code>bitcoin-spv</code> proof.</h3>
 
-[Live app](https://zephyroute.github.io/bitgate/) ·
-[Escrow on stellar.expert](https://stellar.expert/explorer/testnet/contract/CDKVJOISYM4BWV2UQKNPBZJBPK7DX3GMK2RPZNYW2LUG7GMPNEH42TVT) ·
-1st place, Pura Vida Ideathon 2026 (Genesis track, plus the Writz integration bounty) ·
-3rd place, Código Cordillera 2026 (Scale track)
+<p align="center">
+  No bridge, no custodian, no wrapped BTC, and neither side has to send first.
+</p>
+
+<p align="center">
+  <a href="https://zephyroute.github.io/bitgate/"><b>Live app</b></a> ·
+  <a href="https://stellar.expert/explorer/testnet/contract/CDKVJOISYM4BWV2UQKNPBZJBPK7DX3GMK2RPZNYW2LUG7GMPNEH42TVT">Escrow on stellar.expert</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#what-you-trust">What you trust</a> ·
+  <a href="#run-it">Run it</a>
+</p>
+
+<p align="center">
+  1st place, Pura Vida Ideathon 2026 (Genesis track, plus the Writz integration bounty) ·
+  3rd place, Código Cordillera 2026 (Scale track)
+</p>
 
 > **ES:** BitGate es un escrow P2P de Bitcoin por USDC en Stellar. El vendedor bloquea USDC en un contrato de Soroban, el comprador paga BTC en Bitcoin y el contrato libera el USDC solo cuando el light client de Writz demuestra en Stellar que el pago llegó. Sin bridge, sin custodio, sin BTC envuelto. Testnet y signet.
 
@@ -20,23 +33,9 @@ This is idea #1 on Writz's own [What to build on Writz](https://docs.writz.xyz/d
 
 ## How it works
 
-```
-Seller (maker)              Buyer (taker)                 Anyone
-     |                           |                           |
- 1. create_offer  ──USDC──►  BitGate escrow (Soroban)        |
-     |                           |                           |
-     |                   2. take (reserve + bond) ──►        |
-     |                           |                           |
-     | ◄──── 3. BTC on Bitcoin ──┘                           |
-     |                                                       |
-     |                         4. claim(proof) ◄─────────────┘
-     |                                │
-     |                                ├─► Writz bitcoin-spv.verify_transaction   (cross-contract call)
-     |                                ├─► parse raw_tx: pays the seller's script >= sats due
-     |                                ├─► block mined above the trade's height floor
-     |                                ├─► txid never used before
-     |                                └─► 5. USDC + bond ──► buyer
-```
+<p align="center">
+  <img src="docs/img/order-flow.svg" alt="Sequence of a BitGate order: create_offer, take, BTC payment, claim with an SPV proof, release" width="100%">
+</p>
 
 1. **The seller** locks USDC in an offer: amount, price in sats per USDC, their Bitcoin address, the confirmations they require, how long a buyer has to pay, and the bond a buyer must post.
 2. **The buyer** reserves part of the offer with `take`. The escrow records the Writz light client tip as the trade's **height floor**, locks the buyer's bond, and starts the payment window.
@@ -62,6 +61,26 @@ Every property below is enforced on chain in [`contracts/bitgate-escrow/src/lib.
 | **Precise errors** | Writz light client errors are mapped to BitGate's own codes (`NotEnoughConfirmations`, `BlockNotInLightClient`, `ProofRejected`), so the app tells the user exactly what to wait for |
 
 Partial fills and on-chain reputation per address (sales, buys, lapsed reservations, volume) are built in.
+
+## What you trust
+
+No escrow is trustless end to end, so this is the full list.
+
+<p align="center">
+  <img src="docs/img/trust-model.svg" alt="What the contract enforces, what is trusted and what is replaceable" width="100%">
+</p>
+
+- **The Writz light client.** The escrow believes `bitcoin-spv` about which Bitcoin blocks exist and how deep a transaction is. Each header is checked for proof of work and chain linkage, but on signet blocks are authorised by a signature the contract does not verify, so Writz restricts header submission to its own relayer. On testnet that submitter is trusted.
+- **The BitGate admin key.** It can point the escrow at another light client (`set_spv`), change the fee and treasury (`set_fee`, capped at 1%), withdraw accrued fees to the treasury and hand over the role (`set_admin`). It has no direct access to locked USDC: it cannot cancel an offer or redirect a settlement, and the contract has no upgrade function. But the escrow believes whichever light client the admin points it to, so a compromised admin key could approve fake payments. After Writz, this key is the main trust assumption.
+- **Circle**, as issuer of the USDC token.
+
+Everything else can be replaced without asking anyone: the web app is one client of a public contract, proofs can be rebuilt in the browser from Esplora when the Writz relayer is down, `claim` can be sent by anyone, and the Reflector price is shown for reference only.
+
+## Architecture
+
+<p align="center">
+  <img src="docs/img/architecture.svg" alt="BitGate architecture across Bitcoin signet, Stellar testnet and off-chain helpers" width="100%">
+</p>
 
 ## Writz integration
 
