@@ -1,0 +1,36 @@
+name: Health
+
+# Read-only check of the published app and the testnet escrow. A failed run is the alert: GitHub
+# emails the person who last edited the schedule.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: Fail on purpose, to test the alert
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: scripts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci
+      - run: node health.mjs ${{ inputs.simulate_failure && '--simulate-failure' || '' }}

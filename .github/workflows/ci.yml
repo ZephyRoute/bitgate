@@ -59,4 +59,5 @@ jobs:
       - run: npm ci
       - name: Syntax check
         run: for f in *.mjs; do node --check "$f"; done
+      - run: node --test
       - run: npm audit --omit=dev --audit-level=high
