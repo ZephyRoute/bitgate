@@ -89,6 +89,15 @@ const ERROR_TEXT: Record<string, [string, string]> = {
     "El light client rechazó una reorganización demasiado profunda. Avísale al equipo.",
     "The light client rejected a reorg that is too deep. Let the team know.",
   ],
+  PopupBlocked: [
+    "El navegador bloqueó la ventana de tu wallet y no se firmó nada. Permite las ventanas emergentes de este sitio y vuelve a intentar.",
+    "The browser blocked your wallet's window and nothing was signed. Allow pop-ups for this site and try again.",
+  ],
+  WalletRejected: ["Rechazaste la firma en tu wallet. No se envió nada.", "You rejected the request in your wallet. Nothing was sent."],
+  WalletWindowClosed: [
+    "Se cerró la ventana de tu wallet y no se firmó nada. Vuelve a intentar.",
+    "Your wallet's window was closed and nothing was signed. Try again.",
+  ],
   WalletChangedTransaction: [
     "Tu wallet devolvió una transacción distinta de la que pidió BitGate, así que no se envió.",
     "Your wallet returned a different transaction from the one BitGate asked for, so it was not sent.",

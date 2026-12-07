@@ -14,7 +14,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { assertSameTransaction, connectStellarWallet, restoreStellarWallet, signWithStellarWallet } from "./wallets";
+import { assertSameTransaction, assertSignedForOurNetwork, connectStellarWallet, restoreStellarWallet, signWithStellarWallet } from "./wallets";
 import { CONFIG } from "../config";
 import { chainNow } from "./clock";
 import { mapReliably } from "./mapReliably";
@@ -271,6 +271,7 @@ async function submit(tx: ReturnType<TransactionBuilder["build"]>, source: strin
     const signed = await signWithStellarWallet(tx.toXDR(), source);
     final = TransactionBuilder.fromXDR(signed, CONFIG.networkPassphrase);
     assertSameTransaction(tx, final);
+    assertSignedForOurNetwork(final, source);
   }
   const sent = await server.sendTransaction(final);
   if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
