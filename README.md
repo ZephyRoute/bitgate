@@ -137,6 +137,7 @@ web/                        React + Vite app (Varial, @stellar/stellar-sdk)
   src/lib/bitcoin.ts        signet addresses, witness stripping, txid, BIP21
   src/ui/TradePage.tsx      live trade tracker: pay, confirm, prove, release
 scripts/claim.sh            settle a trade from the command line
+scripts/health.mjs          read-only health check of the app and the escrow
 ```
 
 ## Run it
@@ -169,6 +170,16 @@ scripts/claim.sh <trade_id> <btc_txid> [stellar_identity]
 ```
 
 `stellar_identity` is the Stellar CLI identity that sends the transaction (any funded account: `claim` needs no signature from the buyer). It defaults to `bitgate-admin`, the team's own identity, so pass yours.
+
+Check the published app and the escrow (read only, no keys):
+
+```bash
+cd scripts
+npm ci
+node health.mjs
+```
+
+It checks that the app and its files load, that the escrow holds at least what it owes, that the admin, treasury, light client and fee are the expected ones, that the treasury can receive fees, and that no contract, offer or trade entry is within 14 days of being archived. The [Health workflow](https://github.com/ZephyRoute/bitgate/actions/workflows/health.yml) runs it every hour. It does not check whether the light client is up to date; the app does that before each reservation.
 
 Deploy your own:
 
