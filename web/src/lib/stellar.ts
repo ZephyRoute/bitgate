@@ -17,6 +17,7 @@ import {
 import * as varial from "@stellar/varial-sdk";
 import { CONFIG } from "../config";
 import { chainNow } from "./clock";
+import { mapReliably } from "./mapReliably";
 import { bytesToHex, hexToBytes } from "./bitcoin";
 import { guestSigner } from "./guest";
 import type { SorobanProofArgs } from "./proof";
@@ -392,32 +393,6 @@ export async function escrowSpv(): Promise<string> {
 }
 
 /** Every offer, newest first. Fine for a testnet market of a few hundred. */
-/**
- * Runs `fn` over `items` with at most `limit` calls in flight, retrying each one twice. The
- * shared-address check fails closed on any error, so one rate-limited read of the public RPC
- * should not block every reservation.
- */
-async function mapReliably<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      for (let attempt = 0; ; attempt++) {
-        try {
-          out[i] = await fn(items[i]);
-          break;
-        } catch (e) {
-          if (attempt >= 2) throw e;
-          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-        }
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
-}
-
 export async function allOffers(): Promise<Offer[]> {
   const n = await offerCount();
   const ids = Array.from({ length: n }, (_, i) => n - i);
