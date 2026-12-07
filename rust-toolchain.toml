@@ -1,0 +1,6 @@
+# Pinned so CI (Linux) rebuilds the contract WASM byte for byte. Change it together with
+# the toolchain input in .github/workflows/ci.yml.
+[toolchain]
+channel = "1.99.1"
+targets = ["wasm32v1-none"]
+components = ["clippy", "rustfmt"]

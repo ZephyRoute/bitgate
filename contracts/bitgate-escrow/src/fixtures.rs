@@ -12,6 +12,8 @@ pub const CHECKPOINT_TIME: u32 = 1_792_744_829;
 pub const PERIOD_START_TIME: u32 = 1_792_145_465;
 /// Signet proof-of-work limit (compact).
 pub const SIGNET_POW_LIMIT_BITS: u32 = 0x1e03_77ae;
+/// Header and consumed-txid TTL of the deployed Writz light client (`header_ttl_ledgers`, about a week).
+pub const HEADER_TTL_LEDGERS: u32 = 120_960;
 
 /// Headers of blocks 327,600 and 327,601.
 pub const HEADERS: [&str; 2] = [

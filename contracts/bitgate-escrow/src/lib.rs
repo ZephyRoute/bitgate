@@ -125,8 +125,8 @@ pub struct BitGateEscrow;
 #[contractimpl]
 impl BitGateEscrow {
     /// Runs once, atomically, at deployment. `spv` is the Writz
-    /// `bitcoin-spv` contract (testnet:
-    /// `CBX23YKCCJMAMBMSCNP6YVKEXUIYK2CTKSR4TQ3RVBPAFYZFVCW7W4EO`).
+    /// `bitcoin-spv` contract; the admin can repoint it with `set_spv`, and the
+    /// current testnet instance is listed in the README.
     pub fn __constructor(env: Env, admin: Address, spv: Address, treasury: Address, fee_bps: u32) {
         if fee_bps > MAX_FEE_BPS {
             soroban_sdk::panic_with_error!(&env, Error::InvalidFee);

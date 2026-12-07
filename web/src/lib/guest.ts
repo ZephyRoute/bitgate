@@ -1,8 +1,9 @@
 import { Keypair } from "@stellar/stellar-sdk";
 import { TEST_NETWORK, p2wpkh, selectUTXO } from "@scure/btc-signer";
 import { pubECDSA, randomPrivateKeyBytes } from "@scure/btc-signer/utils.js";
+import { CONFIG } from "../config";
 import { bytesToHex, hexToBytes } from "./bitcoin";
-import { addressUtxos, broadcastTx } from "./esplora";
+import { addressUtxos, broadcastTx, txStatus } from "./esplora";
 
 /**
  * Guest mode: a Stellar testnet account and a Bitcoin signet wallet that live
@@ -158,8 +159,90 @@ export async function guestBtcBalance(): Promise<number> {
 /** Rough fee for a one-input, two-output P2WPKH payment, for display. */
 export const GUEST_FEE_ESTIMATE = 141 * Number(FEE_RATE);
 
-/** Pays `sats` to `to` from the guest wallet and returns the txid. */
-export async function payFromGuest(to: string, sats: number): Promise<string> {
+/** A payment this browser sent for a trade: enough to recognise it and to send it again. */
+interface SentPayment {
+  txid: string;
+  to: string;
+  sats: number;
+  hex: string;
+}
+
+// Keyed by escrow and trade: a new escrow starts its trade ids again from 1.
+const paidKey = (tradeId: bigint) => `bitgate.guest.paid.${CONFIG.escrowId}.${tradeId}`;
+const memoryPaid = new Map<string, SentPayment>();
+
+function sentPayment(tradeId: bigint, to: string, sats: number): SentPayment | null {
+  let p: SentPayment | null = memoryPaid.get(paidKey(tradeId)) ?? null;
+  if (!p) {
+    try {
+      p = JSON.parse(load(paidKey(tradeId)) ?? "null") as SentPayment | null;
+    } catch {
+      p = null;
+    }
+  }
+  // A record for another address or amount is not this trade's payment.
+  if (p && p.to === to && p.sats === sats) return p;
+  // Records written before they carried the escrow, address and amount hold only a txid. Kept so a
+  // buyer who paid before the update is not offered to pay again; there is no hex to resend.
+  const legacy = load(`bitgate.guest.paid.${tradeId}`);
+  return legacy && /^[0-9a-f]{64}$/.test(legacy) ? { txid: legacy, to, sats, hex: "" } : null;
+}
+
+/** The txid this browser already sent from the guest wallet to `to` for this trade, if any. */
+export function guestPaymentFor(tradeId: bigint, to: string, sats: number): string | null {
+  return sentPayment(tradeId, to, sats)?.txid ?? null;
+}
+
+function rememberPayment(tradeId: bigint, p: SentPayment | null): void {
+  if (p) memoryPaid.set(paidKey(tradeId), p);
+  else memoryPaid.delete(paidKey(tradeId));
+  store(paidKey(tradeId), p ? JSON.stringify(p) : null);
+}
+
+/** True when an Esplora backend knows the transaction, in the mempool or in a block. */
+async function txKnown(txid: string): Promise<boolean> {
+  try {
+    await txStatus(txid);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Checks a payment this browser remembers for the trade against the network. Returns its txid when
+ * the network has it, after sending the same signed transaction again if the network lost it (the
+ * tab closed mid-broadcast, or the mempool dropped it): the same payment, so it can never pay twice.
+ * Returns null, and forgets the record, when it cannot be sent any more (its coins were spent
+ * elsewhere), so the buyer can pay again. Returns undefined when nothing is remembered.
+ */
+export async function resumeGuestPayment(to: string, sats: number, tradeId: bigint): Promise<string | null | undefined> {
+  const prior = sentPayment(tradeId, to, sats);
+  if (!prior) return undefined;
+  if (await txKnown(prior.txid)) return prior.txid;
+  if (prior.hex) {
+    try {
+      await broadcastTx(prior.hex);
+      return prior.txid;
+    } catch {
+      if (await txKnown(prior.txid)) return prior.txid;
+    }
+  } else {
+    // A legacy record without the transaction: keep it, and keep the buyer from paying twice.
+    return prior.txid;
+  }
+  rememberPayment(tradeId, null);
+  return null;
+}
+
+/**
+ * Pays `sats` to `to` from the guest wallet for `tradeId` and returns the txid. Pays at most once per
+ * trade: the txid is computed and remembered before the broadcast, so a slow or failed reply, a
+ * second click or a page reload returns the same payment instead of sending another one.
+ */
+export async function payFromGuest(to: string, sats: number, tradeId: bigint): Promise<string> {
+  const resumed = await resumeGuestPayment(to, sats, tradeId);
+  if (resumed) return resumed;
   const wallets = allSignetKeys();
   const address = wallets[0].address;
   const lists = await Promise.all(wallets.map((w) => addressUtxos(w.address)));
@@ -186,5 +269,16 @@ export async function payFromGuest(to: string, sats: number): Promise<string> {
     }
   }
   selected.tx.finalize();
-  return broadcastTx(selected.tx.hex);
+  const txid = selected.tx.id;
+  rememberPayment(tradeId, { txid, to, sats, hex: selected.tx.hex });
+  try {
+    await broadcastTx(selected.tx.hex);
+  } catch (e) {
+    // The broadcast can reach the network even when the reply fails or times out, and a second
+    // backend then answers "already known". Only a transaction nobody has seen is forgotten.
+    if (await txKnown(txid)) return txid;
+    rememberPayment(tradeId, null);
+    throw e;
+  }
+  return txid;
 }

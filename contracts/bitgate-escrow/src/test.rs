@@ -65,7 +65,15 @@ impl<'a> Setup<'a> {
         env.ledger().set_timestamp(START_TIME);
 
         let writz_admin = Address::generate(&env);
-        let spv_id = env.register(spv::WASM, (writz_admin.clone(), SIGNET_POW_LIMIT_BITS));
+        let spv_id = env.register(
+            spv::WASM,
+            (
+                writz_admin.clone(),
+                SIGNET_POW_LIMIT_BITS,
+                HEADER_TTL_LEDGERS,
+                HEADER_TTL_LEDGERS,
+            ),
+        );
         let spv = spv::Client::new(&env, &spv_id);
         spv.set_checkpoint(
             &writz_admin,
@@ -630,7 +638,15 @@ fn take_needs_a_light_client_with_a_checkpoint() {
     let env = Env::default();
     env.mock_all_auths();
     let writz_admin = Address::generate(&env);
-    let spv_id = env.register(spv::WASM, (writz_admin, SIGNET_POW_LIMIT_BITS));
+    let spv_id = env.register(
+        spv::WASM,
+        (
+            writz_admin,
+            SIGNET_POW_LIMIT_BITS,
+            HEADER_TTL_LEDGERS,
+            HEADER_TTL_LEDGERS,
+        ),
+    );
     let usdc_id = env
         .register_stellar_asset_contract_v2(Address::generate(&env))
         .address();

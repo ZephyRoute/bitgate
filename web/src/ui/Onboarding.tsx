@@ -38,9 +38,14 @@ export function ReadyGate({ needUsdc, children }: { needUsdc: bigint; children: 
   if (!account.exists) {
     return (
       <div className="gate">
-        <p>{t("Tu cuenta aún no existe en testnet.", "Your account does not exist on testnet yet.")}</p>
+        <p>
+          {t(
+            "Tu cuenta aún no existe en la red de prueba de Stellar. Para crearla, recibe XLM de prueba gratis (sin valor real); con ellos se pagan las comisiones.",
+            "Your account does not exist on the Stellar test network yet. To create it, get free test XLM (no real value); it pays the network fees.",
+          )}
+        </p>
         <ActionButton onRun={async () => (await fundWithFriendbot(address), await refreshAccount())}>
-          {t("Fondear con Friendbot", "Fund with Friendbot")}
+          {t("Crear mi cuenta de prueba", "Create my test account")}
         </ActionButton>
       </div>
     );
@@ -49,9 +54,14 @@ export function ReadyGate({ needUsdc, children }: { needUsdc: bigint; children: 
   if (account.usdc === null) {
     return (
       <div className="gate">
-        <p>{t("Agrega la trustline de USDC de Circle (testnet).", "Add the Circle USDC trustline (testnet).")}</p>
+        <p>
+          {t(
+            "Activa USDC en tu cuenta para poder recibirlo. En Stellar cada cuenta elige qué activos acepta (se llama trustline).",
+            "Enable USDC on your account so it can receive it. On Stellar each account chooses which assets it accepts (this is called a trustline).",
+          )}
+        </p>
         <ActionButton onRun={async () => (await addUsdcTrustline(address), await refreshAccount())}>
-          {t("Agregar trustline USDC", "Add USDC trustline")}
+          {t("Activar USDC", "Enable USDC")}
         </ActionButton>
       </div>
     );

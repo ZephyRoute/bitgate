@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../config";
-import { minWindowFor, offerRisk } from "./offerSafety";
+import { minWindowFor, offerRisk, sharesScript } from "./offerSafety";
 
 const usdcOffer = { token: CONFIG.usdcId, minConfirmations: 1, windowSecs: 7_200 };
 
@@ -21,6 +21,49 @@ describe("offerRisk", () => {
 
   it("accepts the window exactly at the minimum", () => {
     expect(offerRisk({ ...usdcOffer, minConfirmations: 6, windowSecs: minWindowFor(6) })).toBeNull();
+  });
+});
+
+describe("offerRisk on the seller's script", () => {
+  const p2wpkh = "0014" + "11".repeat(20);
+  const live = { ...usdcOffer, id: 1n, btcScript: p2wpkh, remaining: 10n, activeTrade: null, cancelled: false };
+
+  it("accepts a segwit script used by no other live offer", () => {
+    expect(offerRisk(live, [live])).toBeNull();
+  });
+
+  it("flags a script the app cannot pay or watch", () => {
+    expect(offerRisk({ ...live, btcScript: "76a914" + "00".repeat(20) + "88ac" })).toBe("script");
+  });
+
+  it("flags a script another live offer receives at, on both offers", () => {
+    const other = { ...live, id: 2n, btcScript: p2wpkh.toUpperCase() };
+    expect(offerRisk(live, [live, other])).toBe("shared");
+    expect(offerRisk(other, [live, other])).toBe("shared");
+  });
+
+  it("counts a sold-out offer with a reservation in progress as live", () => {
+    const reserved = { ...live, id: 2n, remaining: 0n, activeTrade: 7n };
+    expect(offerRisk(live, [live, reserved])).toBe("shared");
+  });
+
+  it("counts a cancelled offer that still holds a reservation as live", () => {
+    // Offer #15 on testnet: cancelled, with trade #14 still pending. Its trade can be settled.
+    const cancelledReserved = { ...live, id: 2n, cancelled: true, remaining: 0n, activeTrade: 5n };
+    expect(offerRisk(live, [live, cancelledReserved])).toBe("shared");
+  });
+
+  it("reports a shared script on its own, even when another risk comes first", () => {
+    const shortWindow = { ...live, windowSecs: 60 };
+    const other = { ...live, id: 2n };
+    expect(offerRisk(shortWindow, [shortWindow, other])).toBe("window");
+    expect(sharesScript(shortWindow, [shortWindow, other])).toBe(true);
+  });
+
+  it("ignores cancelled and sold-out offers at the same script", () => {
+    const cancelled = { ...live, id: 2n, cancelled: true };
+    const soldOut = { ...live, id: 3n, remaining: 0n };
+    expect(offerRisk(live, [live, cancelled, soldOut])).toBeNull();
   });
 });
 

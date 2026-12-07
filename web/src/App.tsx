@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { CONFIG } from "./config";
 import { shortAddr } from "./lib/format";
 import { isLightClientStale, lightClientLag } from "./lib/lightClient";
@@ -73,6 +74,71 @@ function Logo() {
   );
 }
 
+/** The connected account: copy it, open it in the explorer, or disconnect. */
+function AccountMenu({ address, isGuest, onDisconnect }: { address: string; isGuest: boolean; onDisconnect: () => void }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <div className="acct-menu" ref={ref}>
+      <button className="btn btn-secondary btn-sm mono" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {isGuest && <span className="guest-tag">{t("Invitado", "Guest")}</span>}
+        {shortAddr(address)} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="acct-pop" role="menu">
+          <div className="mono small break acct-full">{address}</div>
+          <button
+            role="menuitem"
+            className="acct-item"
+            onClick={async () => {
+              await navigator.clipboard.writeText(address);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? t("Copiada", "Copied") : t("Copiar dirección", "Copy address")}
+          </button>
+          <a role="menuitem" className="acct-item" href={CONFIG.explorer.stellarAccount(address)} target="_blank" rel="noreferrer">
+            {t("Ver en stellar.expert", "View on stellar.expert")}
+          </a>
+          <button
+            role="menuitem"
+            className="acct-item acct-danger"
+            onClick={() => {
+              setOpen(false);
+              onDisconnect();
+            }}
+          >
+            {t("Desconectar", "Disconnect")}
+          </button>
+          {isGuest && (
+            <p className="muted small acct-note">
+              {t(
+                "La cuenta de invitado vive en este navegador. Al desconectar se conserva para la próxima vez.",
+                "The guest account lives in this browser. Disconnecting keeps it for next time.",
+              )}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Header() {
   const { t, lang, setLang } = useLang();
   const { address, connect, connecting, disconnect, error, isGuest } = useWallet();
@@ -99,25 +165,21 @@ function Header() {
           )}
         >
           <span className="dot" />
-          Writz SPV #{lightClientTip?.toLocaleString("en-US") ?? "…"}
-          {behind != null && behind > 1 && (
-            <span className="muted">
-              {" "}
-              ({behind} {t("atrás", "behind")})
-            </span>
-          )}
+          {behind == null
+            ? t("Verificación de Bitcoin…", "Bitcoin verification…")
+            : behind <= 1
+              ? t("Verificación al día", "Verification up to date")
+              : t(`Verificación atrasada ${behind} bloques`, `Verification ${behind} blocks behind`)}
+          {lightClientTip != null && <span className="muted"> · #{lightClientTip.toLocaleString("en-US")}</span>}
         </span>
         <button className="btn btn-ghost btn-sm" onClick={() => setLang(lang === "es" ? "en" : "es")}>
           {lang === "es" ? "EN" : "ES"}
         </button>
         {address ? (
-          <button className="btn btn-secondary btn-sm mono" onClick={disconnect} title={t("Desconectar", "Disconnect")}>
-            {isGuest && <span className="guest-tag">{t("Invitado", "Guest")}</span>}
-            {shortAddr(address)}
-          </button>
+          <AccountMenu address={address} isGuest={isGuest} onDisconnect={disconnect} />
         ) : (
           <>
-            <GuestButton small />
+            <GuestButton small secondary />
             <button className="btn btn-ghost btn-sm" onClick={connect} disabled={connecting}>
               {t("Conectar wallet", "Connect wallet")}
             </button>

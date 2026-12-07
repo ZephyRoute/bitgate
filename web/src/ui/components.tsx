@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CONFIG } from "../config";
 import { atMarket, fmtDuration, fmtPremium, shortAddr } from "../lib/format";
 import { ContractError } from "../lib/stellar";
@@ -10,10 +10,11 @@ import { useLang, useNow, type Lang } from "./state";
 /** "+2.5% vs. market", or "at market" when the difference rounds to zero. */
 export function VsMarket({ price, market }: { price: number; market: number }) {
   const { t } = useLang();
-  if (atMarket(price, market)) return <>{t("igual al precio de mercado", "at market price")}</>;
+  // Compared with the testnet oracle, which is not a real market price.
+  if (atMarket(price, market)) return <>{t("igual a la referencia de testnet", "at the testnet reference")}</>;
   return (
     <>
-      {fmtPremium(price, market)} {t("frente al mercado", "vs. market")}
+      {fmtPremium(price, market)} {t("frente a la referencia de testnet", "vs. testnet reference")}
     </>
   );
 }
@@ -76,6 +77,22 @@ const ERROR_TEXT: Record<string, [string, string]> = {
   HeaderNotFound: ["El bloque no está en el light client.", "The block is not in the light client."],
   MerkleProofInvalid: ["La prueba Merkle no es válida.", "The Merkle proof is invalid."],
   NotOnBestChain: ["El bloque quedó huérfano.", "The block was orphaned."],
+  BlockNotAfterCheckpoint: [
+    "El bloque es anterior al punto de partida del light client, así que no se puede probar.",
+    "The block is older than the light client's starting point, so it cannot be proven.",
+  ],
+  ReorgPending: [
+    "El light client está procesando una reorganización de Bitcoin. Vuelve a intentar en unos minutos.",
+    "The light client is processing a Bitcoin reorg. Try again in a few minutes.",
+  ],
+  ReorgTooDeep: [
+    "El light client rechazó una reorganización demasiado profunda. Avísale al equipo.",
+    "The light client rejected a reorg that is too deep. Let the team know.",
+  ],
+  WalletChangedTransaction: [
+    "Tu wallet devolvió una transacción distinta de la que pidió BitGate, así que no se envió.",
+    "Your wallet returned a different transaction from the one BitGate asked for, so it was not sent.",
+  ],
   WrongNetwork: [
     "Tu wallet está en otra red. Cámbiala a Testnet y vuelve a conectar.",
     "Your wallet is on another network. Switch it to Testnet and connect again.",
@@ -235,8 +252,18 @@ export function Step({
   title: string;
   children?: ReactNode;
 }) {
+  // Animate only when the state changes while the page is open, not on load.
+  const prev = useRef(state);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (prev.current === state) return;
+    prev.current = state;
+    setChanged(true);
+    const timer = setTimeout(() => setChanged(false), 700);
+    return () => clearTimeout(timer);
+  }, [state]);
   return (
-    <li className={`step step-${state}`}>
+    <li className={`step step-${state}${changed ? " step-changed" : ""}`}>
       <span className="step-dot">{state === "done" ? "✓" : state === "fail" ? "!" : index}</span>
       <div className="step-body">
         <div className="step-title">{title}</div>

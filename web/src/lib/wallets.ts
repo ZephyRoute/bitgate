@@ -43,6 +43,15 @@ function kit(): Promise<Kit> {
   return ready;
 }
 
+/**
+ * A wallet only adds a signature, which is not part of the transaction hash. Anything else it changed
+ * was never shown to the user by this app, so it is not sent.
+ */
+export function assertSameTransaction(asked: { hash(): Uint8Array }, signed: { hash(): Uint8Array }): void {
+  const [a, b] = [asked.hash(), signed.hash()];
+  if (a.length !== b.length || a.some((byte, i) => byte !== b[i])) throw new Error("WalletChangedTransaction");
+}
+
 /** The kit rejects with plain `{ code, message }` objects; turn them into errors. */
 function asError(e: unknown, fallback: string): Error {
   if (e instanceof Error) return e;

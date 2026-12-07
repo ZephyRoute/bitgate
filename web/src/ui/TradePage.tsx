@@ -1,16 +1,21 @@
-import { useEffect, useState } from "react";
+import { chainNow } from "../lib/clock";
+import { useCallback, useEffect, useState } from "react";
 import { CONFIG } from "../config";
 import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin";
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
-import { fmtBtc, fmtSats, fmtToken } from "../lib/format";
+import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
+import { manualPaymentProblem, pickPayment, type Payment } from "../lib/payment";
+import { sharesScript } from "../lib/offerSafety";
 import { ProofNotReady, getProof, type Proof } from "../lib/proof";
 import {
+  allOffers,
   claimTrade,
   dryRunClaim,
   expireTrade,
   getFeeBps,
   getOffer,
   getTrade,
+  tradeForTxid,
   verifyWithWritz,
   type Offer,
   type SpvVerification,
@@ -34,35 +39,21 @@ import { GuestPay } from "./Guest";
 import { TradeStatusBadge } from "./Market";
 import { useChain, useLang, useNow, usePoll, useWallet } from "./state";
 
-/** A Bitcoin transaction that pays the offer's script enough for this trade. */
-interface Payment {
-  txid: string;
-  sats: number;
-  height: number | null;
-}
-
-/**
- * The newest transaction paying the offer's script at least `satsDue` that
- * is unconfirmed or mined above the trade's height floor: the only payments
- * the escrow will accept for this trade.
- */
+/** Payments to the offer's script the escrow would accept for this trade. */
 async function findPayment(address: string, script: string, trade: Trade): Promise<Payment | null> {
-  const txs = await addressTxs(address);
-  for (const tx of txs) {
-    const height = tx.status.confirmed ? (tx.status.block_height ?? null) : null;
-    if (height != null && height <= trade.btcHeightFloor) continue;
-    const out = tx.vout.find((o) => o.scriptpubkey === script && o.value >= trade.satsDue);
-    if (out) return { txid: tx.txid, sats: out.value, height };
-  }
-  return null;
+  return pickPayment(await addressTxs(address), script, trade, tradeForTxid);
 }
 
 /** A payment the user names by txid, checked the same way. */
-async function paymentFromTxid(txid: string, script: string): Promise<Payment> {
-  const [status, hex] = await Promise.all([txStatus(txid), txHex(txid)]);
+async function paymentFromTxid(txid: string, script: string, trade: Trade): Promise<Payment> {
+  const [status, hex, owner] = await Promise.all([txStatus(txid), txHex(txid), tradeForTxid(txid)]);
   const sats = outputValue(hex, script);
   if (sats == null) throw new Error("OutputNotFound");
-  return { txid, sats, height: status.confirmed ? (status.block_height ?? null) : null };
+  if (owner != null && owner !== trade.id) throw new Error("TxidAlreadyUsed");
+  const payment = { txid, sats, height: status.confirmed ? (status.block_height ?? null) : null };
+  const problem = manualPaymentProblem(payment, trade);
+  if (problem) throw new Error(problem);
+  return payment;
 }
 
 export function TradePage({ id }: { id: bigint }) {
@@ -80,7 +71,7 @@ export function TradePage({ id }: { id: bigint }) {
       <section className="panel">
         <div className="panel-head">
           <h1>Trade #{String(tr.id)}</h1>
-          <TradeStatusBadge trade={tr} now={Math.floor(Date.now() / 1000)} />
+          <TradeStatusBadge trade={tr} now={chainNow()} />
         </div>
         <dl className="facts">
           <Row label={t("Oferta", "Offer")}>
@@ -135,21 +126,46 @@ export function TradePage({ id }: { id: bigint }) {
 function Settled({ trade, offer }: { trade: Trade; offer: Offer }) {
   const { t } = useLang();
   const txid = trade.btcTxid ? reverseHex(trade.btcTxid) : null;
+  const received = trade.amount - trade.fee + trade.bond;
   return (
     <>
       <h2 className="ok-title">✓ {t("Liquidado", "Settled")}</h2>
       <p>
         {t(
-          "El light client de Writz probó el pago en Bitcoin y el escrow liberó el USDC al comprador. Nadie tuvo que confiar en nadie.",
-          "The Writz light client proved the Bitcoin payment and the escrow released the USDC to the buyer. Nobody had to trust anybody.",
-        )}
+          "El light client de Writz probó el pago en Bitcoin y el escrow liberó el USDC al comprador. Ni el comprador ni el vendedor tuvieron que confiar el uno en el otro.",
+          "The Writz light client proved the Bitcoin payment and the escrow released the USDC to the buyer. Neither buyer nor seller had to trust each other.",
+        )}{" "}
+        <a href="#/how/trust">{t("En qué se confía", "What you trust")}</a>
       </p>
+
+      <dl className="facts summary">
+        <Row label={t("USDC comprado", "USDC bought")}>{fmtToken(trade.amount)} USDC</Row>
+        <Row label={t("Bono devuelto", "Bond returned")}>+ {fmtToken(trade.bond)} USDC</Row>
+        <Row label={t("Comisión del protocolo", "Protocol fee")}>− {fmtToken(trade.fee)} USDC</Row>
+        <Row label={t("Recibió el comprador", "Buyer received")}>
+          <strong>{fmtToken(received)} USDC</strong>
+        </Row>
+      </dl>
+
       <dl className="facts">
         {txid && (
           <Row label={t("Pago Bitcoin", "Bitcoin payment")}>
-            <ExtLink href={CONFIG.explorer.btcTx(txid)}>
-              <span className="mono break">{txid}</span>
-            </ExtLink>
+            <span className="txid-cell">
+              <ExtLink href={CONFIG.explorer.btcTx(txid)}>
+                <span className="mono" title={txid}>
+                  {txid.slice(0, 10)}…{txid.slice(-6)}
+                </span>
+              </ExtLink>
+              <CopyButton value={txid} label={t("Copiar txid", "Copy txid")} />
+            </span>
+          </Row>
+        )}
+        {trade.satsPaid != null && (
+          <Row label={t("Sats pagados", "Sats paid")}>
+            {fmtSats(trade.satsPaid)} sats{" "}
+            <span className="muted">
+              ({t("se pedían", "due")} {fmtSats(trade.satsDue)})
+            </span>
           </Row>
         )}
         {trade.btcBlockHeight != null && (
@@ -157,13 +173,19 @@ function Settled({ trade, offer }: { trade: Trade; offer: Offer }) {
             <ExtLink href={CONFIG.explorer.btcBlock(trade.btcBlockHeight)}>#{trade.btcBlockHeight.toLocaleString("en-US")}</ExtLink>
           </Row>
         )}
-        {trade.satsPaid != null && <Row label={t("Sats pagados", "Sats paid")}>{fmtSats(trade.satsPaid)}</Row>}
-        <Row label={t("USDC al comprador", "USDC to the buyer")}>{fmtToken(trade.amount - trade.fee + trade.bond)}</Row>
-        <Row label={t("Comisión", "Fee")}>{fmtToken(trade.fee)} USDC</Row>
         <Row label={t("Escrow", "Escrow")}>
           <ExtLink href={CONFIG.explorer.stellarContract(CONFIG.escrowId)}>{t("eventos en stellar.expert", "events on stellar.expert")}</ExtLink>
         </Row>
       </dl>
+
+      <ol className="steps compact-steps">
+        <Step state="done" index={1} title={t("Reservado en Stellar", "Reserved on Stellar")} />
+        <Step state="done" index={2} title={t("Pagado en Bitcoin (signet)", "Paid on Bitcoin (signet)")} />
+        <Step state="done" index={3} title={t("Confirmado en el light client de Writz", "Confirmed in the Writz light client")} />
+        <Step state="done" index={4} title={t("Prueba SPV verificada por Writz", "SPV proof verified by Writz")} />
+        <Step state="done" index={5} title={t("USDC liberado al comprador", "USDC released to the buyer")} />
+      </ol>
+
       <p className="muted small">
         {t("Oferta", "Offer")} #{String(offer.id)} · {t("busca el evento", "look for the")} <span className="mono">trade_settled</span>{" "}
         {t("con este txid en el explorador.", "event with this txid in the explorer.")}
@@ -197,16 +219,36 @@ function ExternalPay({ address, sats, deadline }: { address: string; sats: numbe
 function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onChange: () => void }) {
   const { t, lang } = useLang();
   const { address, isGuest } = useWallet();
-  const guestTaker = isGuest && address === trade.taker;
+  // Who is looking decides what to show: payment instructions are only for
+  // the buyer. Anyone else who pays this address loses the sats, because the
+  // USDC always goes to the trade's buyer.
+  const role: "buyer" | "seller" | "observer" | "unknown" = !address
+    ? "unknown"
+    : address === trade.taker
+      ? "buyer"
+      : address === offer.maker
+        ? "seller"
+        : "observer";
+  const guestTaker = isGuest && role === "buyer";
   const { lightClientTip, signetTip } = useChain();
   const now = useNow();
   const feeBps = usePoll(getFeeBps, 0, []);
   const btcAddress = scriptToAddress(offer.btcScript);
+  // Pay instructions only while no other live offer receives at this address: the seller could
+  // otherwise settle a duplicate offer's trade with this payment (threat A1). Checked again every
+  // minute, because a duplicate can appear after the reservation. Hidden while the check loads.
+  const offers = usePoll(allOffers, 60_000, []);
+  const sharedNow = offers.data ? sharesScript(offer, offers.data) : null;
+  const payAddress = sharedNow === false ? btcAddress : null;
   const expired = now > trade.deadline;
 
   const [manualTxid, setManualTxid] = useState("");
   const [manual, setManual] = useState<Payment | null>(null);
   const [manualError, setManualError] = useState<string | null>(null);
+  const onGuestPaid = useCallback(
+    (txid: string) => setManual({ txid, sats: trade.satsDue, height: null }),
+    [trade.satsDue],
+  );
 
   const detected = usePoll(
     async () => (btcAddress ? findPayment(btcAddress, offer.btcScript, trade) : null),
@@ -216,8 +258,9 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   // A payment named by txid (or just sent from the guest wallet) has no block
   // height yet; once the address scan sees the same txid, use that copy so the
   // confirmations keep counting.
-  const payment =
-    manual && detected.data?.txid === manual.txid ? detected.data : (manual ?? detected.data ?? null);
+  // A payment the address scan found is one the escrow would accept, so it wins over a payment
+  // named by hand or remembered from the guest wallet, which may never have reached the network.
+  const payment = detected.data ?? manual ?? null;
 
   // Confirmations as the Writz light client counts them, not the explorer.
   const confirmations =
@@ -230,10 +273,12 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   const [verified, setVerified] = useState<SpvVerification | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
   const [claimHash, setClaimHash] = useState<string | null>(null);
+  const [proofRetry, setProofRetry] = useState(0);
 
   useEffect(() => {
     if (!payment || !deepEnough || verified) return;
     let alive = true;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       try {
         setProofError(null);
@@ -245,6 +290,9 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
         if (alive) setVerified(v);
       } catch (e) {
         if (!alive) return;
+        // A relayer, Esplora or RPC hiccup should not wait for the next block (about 10 minutes)
+        // when the deadline may be close: try again in 30 seconds.
+        retryTimer = setTimeout(() => setProofRetry((n) => n + 1), 30_000);
         setProofError(
           e instanceof ProofNotReady
             ? t(`El relayer aún no tiene la prueba (${e.reason}). Reintentando…`, `The relayer does not have the proof yet (${e.reason}). Retrying…`)
@@ -254,25 +302,52 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
     })();
     return () => {
       alive = false;
+      if (retryTimer) clearTimeout(retryTimer);
     };
-    // Retried on every light client tip change until it verifies.
+    // Retried on every light client tip change, and 30 seconds after a failure, until it verifies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payment?.txid, deepEnough, lightClientTip, verified]);
+  }, [payment?.txid, deepEnough, lightClientTip, verified, proofRetry]);
 
   const stepPay: StepState = payment ? "done" : expired ? "fail" : "active";
   const stepConfirm: StepState = !payment ? "todo" : deepEnough ? "done" : "active";
   const stepProof: StepState = !deepEnough ? "todo" : verified ? "done" : proofError ? "fail" : "active";
-  const stepClaim: StepState = !verified ? "todo" : claimHash ? "done" : "active";
+  // claim is rejected after the deadline, so a release that did not happen in time has failed.
+  const stepClaim: StepState = claimHash ? "done" : expired ? "fail" : !verified ? "todo" : "active";
+  const mayHavePaid = role === "buyer" || role === "unknown";
 
   return (
     <>
-      <h2>{t("Sigue tu trade", "Follow your trade")}</h2>
-      {expired && !verified && (
+      <div className="panel-head">
+        <h2>
+          {role === "buyer"
+            ? t("Sigue tu trade", "Follow your trade")
+            : role === "seller"
+              ? t("Tu venta", "Your sale")
+              : role === "observer"
+                ? t("Trade de otro comprador", "Another buyer's trade")
+                : t("Sigue el trade", "Follow the trade")}
+        </h2>
+        {!expired && !claimHash && <Countdown deadline={trade.deadline} />}
+      </div>
+      {role === "observer" && (
         <Notice kind="warn">
           {t(
-            "La ventana venció. Cualquiera puede cerrar el trade: el USDC vuelve a la oferta y el bono al vendedor.",
-            "The window has ended. Anyone can close the trade: the USDC returns to the offer and the bond to the seller.",
+            `Este trade lo reservó ${shortAddr(trade.taker)}. No pagues aquí: tu pago no te daría el USDC.`,
+            `This trade was reserved by ${shortAddr(trade.taker)}. Do not pay here: your payment would not get you the USDC.`,
           )}
+        </Notice>
+      )}
+      {expired && !claimHash && (
+        <Notice kind="warn">
+          {payment && mayHavePaid
+            ? t(
+                "El plazo terminó antes de liberar. El contrato ya no acepta este pago: los sats quedaron en la dirección del vendedor y el bono pasa al vendedor. Solo el vendedor puede devolverte los sats.",
+                "The window ended before release. The contract no longer accepts this payment: the sats are at the seller's address and the bond goes to the seller. Only the seller can return the sats.",
+              )
+            : t(
+                "La ventana venció. Cualquiera puede cerrar el trade: el USDC vuelve a la oferta y el bono al vendedor.",
+                "The window has ended. Anyone can close the trade: the USDC returns to the offer and the bond to the seller.",
+              )}
           {address && (
             <div className="notice-action">
               <ActionButton kind="secondary" onRun={() => expireTrade(address, trade.id).then(onChange)}>
@@ -285,36 +360,71 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
 
       <ol className="steps">
         <Step state="done" index={1} title={t("Reservado en Stellar", "Reserved on Stellar")}>
-          {t("El USDC quedó apartado para ti en el escrow.", "The USDC is set aside for you in the escrow.")}
+          {role === "buyer"
+            ? t("El USDC quedó apartado para ti en el escrow.", "The USDC is set aside for you in the escrow.")
+            : t("El USDC quedó apartado en el escrow para el comprador.", "The USDC is set aside in the escrow for the buyer.")}
         </Step>
 
-        <Step state={stepPay} index={2} title={t("Paga en Bitcoin (signet)", "Pay on Bitcoin (signet)")}>
+        <Step
+          state={stepPay}
+          index={2}
+          title={
+            role === "buyer" || role === "unknown"
+              ? t("Paga en Bitcoin (signet)", "Pay on Bitcoin (signet)")
+              : t("Pago del comprador en Bitcoin (signet)", "Buyer's payment on Bitcoin (signet)")
+          }
+        >
+          {!payment && !expired && (role === "seller" || role === "observer") && (
+            <p className="muted small">
+              {role === "seller"
+                ? t("Esperando el pago del comprador a tu dirección.", "Waiting for the buyer's payment to your address.")
+                : t("Esperando el pago del comprador.", "Waiting for the buyer's payment.")}
+            </p>
+          )}
+          {!payment && btcAddress && !expired && role !== "seller" && sharedNow === true && (
+            <Notice kind="error">
+              {t(
+                "No pagues: otra oferta abierta usa ahora esta misma dirección Bitcoin, y tu pago podría liquidar el trade de esa otra oferta en lugar del tuyo. Si el plazo vence sin pago, pierdes solo el bono.",
+                "Do not pay: another open offer now uses this same Bitcoin address, and your payment could settle that offer's trade instead of yours. If the window ends unpaid, you only lose the bond.",
+              )}
+            </Notice>
+          )}
+          {!payment && btcAddress && !expired && role !== "seller" && sharedNow === null && offers.error != null && (
+            <Notice kind="warn">{errorText(offers.error, lang)}</Notice>
+          )}
           {/* A guest pays with one button from the in-browser wallet; the QR is
               only for people with their own signet wallet, so it stays folded. */}
-          {!payment && btcAddress && !expired && guestTaker && (
+          {!payment && payAddress && !expired && guestTaker && (
             <GuestPay
-              to={btcAddress}
+              to={payAddress}
               sats={trade.satsDue}
-              onPaid={(txid) => setManual({ txid, sats: trade.satsDue, height: null })}
+              tradeId={trade.id}
+              onPaid={onGuestPaid}
             />
           )}
-          {!payment && btcAddress && guestTaker && (
+          {!payment && payAddress && !expired && guestTaker && (
             <details className="alt-pay">
               <summary>{t("¿Tienes tu propia wallet signet? Paga con QR", "Have your own signet wallet? Pay by QR")}</summary>
-              <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
+              <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
             </details>
           )}
-          {!payment && btcAddress && !guestTaker && (
-            <ExternalPay address={btcAddress} sats={trade.satsDue} deadline={trade.deadline} />
+          {!payment && payAddress && !expired && role === "buyer" && !guestTaker && (
+            <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
           )}
-          {!payment && (
+          {!payment && payAddress && !expired && role === "unknown" && (
+            <details className="alt-pay">
+              <summary>{t("Soy quien reservó este trade: ver cómo pagar", "I reserved this trade: show how to pay")}</summary>
+              <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
+            </details>
+          )}
+          {!payment && !expired && (role === "buyer" || role === "unknown") && (
             <form
               className="inline-form"
               onSubmit={async (e) => {
                 e.preventDefault();
                 setManualError(null);
                 try {
-                  setManual(await paymentFromTxid(manualTxid.trim(), offer.btcScript));
+                  setManual(await paymentFromTxid(manualTxid.trim().toLowerCase(), offer.btcScript, trade));
                 } catch (err) {
                   setManualError(errorText(err, lang));
                 }
@@ -331,6 +441,14 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               </button>
               {manualError && <span className="action-error">{manualError}</span>}
             </form>
+          )}
+          {!payment && expired && (
+            <p className="muted small">
+              {t(
+                "No se probó un pago a tiempo. No pagues a este trade: el contrato ya no lo aceptaría.",
+                "No payment was proven in time. Do not pay into this trade: the contract would no longer accept it.",
+              )}
+            </p>
           )}
           {payment && (
             <p>
@@ -390,7 +508,15 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
         </Step>
 
         <Step state={stepClaim} index={5} title={t("Liberar USDC", "Release USDC")}>
-          {verified && !claimHash && (
+          {!verified && !expired && (
+            <p className="muted small">
+              {t(
+                "Último paso: cuando la prueba esté lista, pulsa \"Liberar\". No ocurre solo y debe hacerse antes de que termine el tiempo.",
+                "Last step: once the proof is ready, press \"Release\". It does not happen on its own and must be done before time runs out.",
+              )}
+            </p>
+          )}
+          {verified && !claimHash && !expired && (
             <>
               {address ? (
                 <ActionButton
@@ -399,7 +525,7 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
                     onChange();
                   }}
                 >
-                  {t("Enviar prueba y liberar", "Submit proof and release")}{" "}
+                  {t("Liberar", "Release")}{" "}
                   {fmtToken(trade.amount - (trade.amount * BigInt(feeBps.data ?? 0)) / 10_000n + trade.bond)} USDC
                 </ActionButton>
               ) : (

@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addressToScript } from "../lib/bitcoin";
 import { fmtSats, fmtToken, fmtUsd, parseToken, satsPerTokenFor, usdPerBtc } from "../lib/format";
 import { commitGuestReceive, guestReceiveAddress } from "../lib/guest";
-import { allOffers, createOffer } from "../lib/stellar";
+import { allOffers, createOffer, type Offer } from "../lib/stellar";
 import { ActionButton, Notice, VsMarket } from "./components";
 import { ReadyGate } from "./Onboarding";
-import { offerState } from "./Market";
+import { offerState } from "../lib/offerState";
 import { go, useChain, useLang, usePoll, useWallet } from "./state";
 import { minWindowFor } from "../lib/offerSafety";
 
@@ -28,6 +28,12 @@ export function CreateOffer() {
   const [btcAddress, setBtcAddress] = useState(suggested);
   const [amountIn, setAmountIn] = useState("100");
   const [priceIn, setPriceIn] = useState("");
+  const [priceTouched, setPriceTouched] = useState(false);
+  // Start from the testnet reference price once it loads, so the field holds a
+  // real value instead of a placeholder that only looks filled in.
+  useEffect(() => {
+    if (oracle && !priceTouched && priceIn === "") setPriceIn(String(Math.round(oracle.usdPerBtc)));
+  }, [oracle, priceTouched, priceIn]);
   const [minFillIn, setMinFillIn] = useState("5");
   const [confirmations, setConfirmations] = useState(1);
   const [windowSecs, setWindowSecs] = useState(7_200);
@@ -51,10 +57,10 @@ export function CreateOffer() {
 
   // One payment to an address shared by two live offers could settle either of them
   // (threat model A1), so each live offer needs its own address.
-  const offers = usePoll(allOffers, 0, []);
-  const sharedWith = script
-    ? offers.data?.find((o) => o.btcScript.toLowerCase() === script.toLowerCase() && offerState(o) !== "closed")
-    : undefined;
+  const offers = usePoll(allOffers, 30_000, []);
+  const sharesScript = (list: Offer[], s: string) =>
+    list.find((o) => o.btcScript.toLowerCase() === s.toLowerCase() && offerState(o) !== "closed");
+  const sharedWith = script && offers.data ? sharesScript(offers.data, script) : undefined;
 
   const satsPerToken = Number.isFinite(price) && price > 0 ? satsPerTokenFor(price) : null;
   const minFillSats = satsPerToken && minFill ? Number((minFill * satsPerToken + 9_999_999n) / 10_000_000n) : 0;
@@ -65,6 +71,13 @@ export function CreateOffer() {
       t(
         `La oferta #${sharedWith.id} ya recibe pagos en esta dirección. Usa una dirección nueva para cada oferta, para que un pago no se confunda con otro.`,
         `Offer #${sharedWith.id} already receives payments at this address. Use a fresh address for each offer, so one payment cannot be mistaken for another.`,
+      ),
+    );
+  if (offers.error && !offers.data)
+    problems.push(
+      t(
+        "No se pudo comprobar que otra oferta no use esta dirección. Revisa tu conexión; se reintenta solo.",
+        "Could not check that no other offer uses this address. Check your connection; it retries on its own.",
       ),
     );
   if (amount == null || amount <= 0n) problems.push(t("Monto inválido.", "Invalid amount."));
@@ -79,7 +92,8 @@ export function CreateOffer() {
       ),
     );
   }
-  const ready = script && problems.length === 0;
+  // The shared-address check needs the offer list, so publishing waits for it (fails closed).
+  const ready = script && problems.length === 0 && offers.data !== undefined;
 
   return (
     <div className="page-narrow">
@@ -143,16 +157,19 @@ export function CreateOffer() {
           <div className="input-unit">
             <input
               inputMode="decimal"
-              placeholder={oracle ? String(Math.round(oracle.usdPerBtc)) : "80000"}
+              placeholder="80000"
               value={priceIn}
-              onChange={(e) => setPriceIn(e.target.value.replace(/[^0-9.]/g, ""))}
+              onChange={(e) => {
+                setPriceTouched(true);
+                setPriceIn(e.target.value.replace(/[^0-9.]/g, ""));
+              }}
             />
             <span>USD / BTC</span>
           </div>
           <span className="field-hint">
             {satsPerToken && (
               <>
-                = {String(satsPerToken)} sats {t("por USDC", "per USDC")} ({fmtUsd(usdPerBtc(satsPerToken))})
+                = {fmtSats(Number(satsPerToken))} sats {t("por USDC", "per USDC")} ({fmtUsd(usdPerBtc(satsPerToken))})
               </>
             )}
             {oracle && satsPerToken && (
@@ -199,6 +216,20 @@ export function CreateOffer() {
             "If a buyer reserves and does not pay in time, their bond is yours. Nobody can block your offer for free.",
           )}
         </p>
+        <ul className="field-hint hint-list">
+          <li>
+            {t(
+              "Confirmaciones: cuántos bloques de Bitcoin deben pasar sobre el pago antes de liberar el USDC. Más es más seguro; cada bloque tarda unos 10 minutos.",
+              "Confirmations: how many Bitcoin blocks must pass over the payment before the USDC is released. More is safer; each block takes about 10 minutes.",
+            )}
+          </li>
+          <li>
+            {t(
+              "Ventana para pagar: el tiempo que tiene el comprador para pagar y liberar. Solo se ofrecen ventanas que alcanzan para las confirmaciones elegidas.",
+              "Time to pay: how long the buyer has to pay and release. Only windows long enough for the chosen confirmations are offered.",
+            )}
+          </li>
+        </ul>
 
         {problems.length > 0 && (btcAddress || amountIn) && (
           <Notice kind="warn">
@@ -219,6 +250,17 @@ export function CreateOffer() {
           <ActionButton
             disabled={!ready}
             onRun={async () => {
+              // Check again right before locking: another tab or device may have used the address.
+              const clash = sharesScript(await allOffers(), script!);
+              if (clash) {
+                offers.reload();
+                throw new Error(
+                  t(
+                    `La oferta #${clash.id} ya recibe pagos en esta dirección. Usa una dirección nueva.`,
+                    `Offer #${clash.id} already receives payments at this address. Use a fresh address.`,
+                  ),
+                );
+              }
               const { offerId } = await createOffer({
                 maker: address!,
                 amount: amount!,

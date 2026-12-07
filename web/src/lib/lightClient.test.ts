@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_LIGHT_CLIENT_LAG, isLightClientStale, lightClientLag } from "./lightClient";
+import { MAX_LIGHT_CLIENT_LAG, isLightClientStale, lagAllowsReservation, lightClientLag } from "./lightClient";
 
 describe("lightClientLag", () => {
   it("is unknown until both tips are known", () => {
@@ -28,5 +28,18 @@ describe("isLightClientStale", () => {
   it("pauses reservations past the maximum lag", () => {
     expect(isLightClientStale(MAX_LIGHT_CLIENT_LAG + 1)).toBe(true);
     expect(isLightClientStale(2_192)).toBe(true);
+  });
+});
+
+describe("lagAllowsReservation", () => {
+  it("allows a known lag up to the limit", () => {
+    expect(lagAllowsReservation(0)).toBe(true);
+    expect(lagAllowsReservation(MAX_LIGHT_CLIENT_LAG)).toBe(true);
+  });
+
+  it("blocks a large lag and fails closed while a tip is unknown", () => {
+    expect(lagAllowsReservation(MAX_LIGHT_CLIENT_LAG + 1)).toBe(false);
+    expect(lagAllowsReservation(null)).toBe(false);
+    expect(lagAllowsReservation(Number.NaN)).toBe(false);
   });
 });

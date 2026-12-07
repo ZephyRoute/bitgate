@@ -37,7 +37,9 @@ async function get(path: string, as: "json" | "text"): Promise<unknown> {
 }
 
 export async function tipHeight(): Promise<number> {
-  return Number(await get("/blocks/tip/height", "text"));
+  const h = Number(await get("/blocks/tip/height", "text"));
+  if (!Number.isInteger(h) || h <= 0) throw new Error("Esplora returned no tip height");
+  return h;
 }
 
 /** Most recent transactions touching an address, mempool first. */
