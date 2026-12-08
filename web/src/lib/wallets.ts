@@ -1,7 +1,7 @@
 /**
- * Stellar wallets through Stellar Wallets Kit (Varial, xBull, Albedo, LOBSTR,
- * Hana and Rabet). The kit is loaded on first use so the guest flow and the
- * read-only pages do not download it.
+ * Stellar wallets through Stellar Wallets Kit. Only wallets tested by hand on
+ * testnet are offered: Varial and Albedo. The kit is loaded on first use so the
+ * guest flow and the read-only pages do not download it.
  *
  * The kit keeps the selected wallet and the connected address in
  * localStorage, so a returning user is restored without opening the wallet.
@@ -15,25 +15,17 @@ let ready: Promise<Kit> | null = null;
 
 function kit(): Promise<Kit> {
   ready ??= (async () => {
-    const [sdk, types, varial, xbull, albedo, lobstr, hana, rabet] = await Promise.all([
+    const [sdk, types, varial, albedo] = await Promise.all([
       import("@creit.tech/stellar-wallets-kit/sdk"),
       import("@creit.tech/stellar-wallets-kit/types"),
       import("@creit.tech/stellar-wallets-kit/modules/varial"),
-      import("@creit.tech/stellar-wallets-kit/modules/xbull"),
       import("@creit.tech/stellar-wallets-kit/modules/albedo"),
-      import("@creit.tech/stellar-wallets-kit/modules/lobstr"),
-      import("@creit.tech/stellar-wallets-kit/modules/hana"),
-      import("@creit.tech/stellar-wallets-kit/modules/rabet"),
     ]);
     const dark = globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches;
     sdk.StellarWalletsKit.init({
       modules: [
         new varial.VarialModule(),
-        new xbull.xBullModule(),
         new albedo.AlbedoModule(),
-        new lobstr.LobstrModule(),
-        new hana.HanaModule(),
-        new rabet.RabetModule(),
       ],
       network: CONFIG.networkPassphrase as (typeof types.Networks)[keyof typeof types.Networks],
       theme: dark ? types.SwkAppDarkTheme : types.SwkAppLightTheme,
