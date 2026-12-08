@@ -203,7 +203,6 @@ export function CreateOffer() {
           <label className="field">
             <span>{t("Bono del comprador", "Buyer bond")}</span>
             <select value={bondBps} onChange={(e) => setBondBps(Number(e.target.value))}>
-              <option value={0}>0%</option>
               <option value={100}>1%</option>
               <option value={200}>2%</option>
               <option value={500}>5%</option>
