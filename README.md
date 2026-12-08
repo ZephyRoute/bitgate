@@ -142,7 +142,7 @@ scripts/health.mjs          read-only health check of the app and the escrow
 
 ## Run it
 
-Prerequisites: Rust through rustup (the pinned toolchain in `rust-toolchain.toml` installs itself, with the `wasm32v1-none` target), the [Stellar CLI](https://developers.stellar.org/docs/tools/cli), Node 22 and an identity for testnet (`stellar keys generate me --network testnet --fund`).
+Prerequisites: Rust through rustup (the pinned toolchain in `rust-toolchain.toml` installs itself, with the `wasm32v1-none` target), the [Stellar CLI](https://developers.stellar.org/docs/tools/cli), Node 24 and an identity for testnet (`stellar keys generate me --network testnet --fund`).
 
 Contract:
 
