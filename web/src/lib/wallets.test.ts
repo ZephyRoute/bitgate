@@ -1,6 +1,6 @@
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assertSameTransaction, assertSignedForOurNetwork, watchWalletWindow } from "./wallets";
+import { assertSameTransaction, assertSignedForOurNetwork, lobstrOnMainnet, watchWalletWindow } from "./wallets";
 
 const key = Keypair.random();
 const payment = (amount: string) =>
@@ -84,5 +84,15 @@ describe("watchWalletWindow", () => {
     });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await run).toBe("signed");
+  });
+});
+
+describe("lobstrOnMainnet", () => {
+  it("is listed as a mainnet wallet and never connects or signs on testnet", async () => {
+    const lobstr = lobstrOnMainnet("HOT_WALLET");
+    expect(lobstr.productName).toContain("mainnet");
+    expect(await lobstr.isAvailable()).toBe(true);
+    await expect(lobstr.getAddress()).rejects.toMatchObject({ message: "LobstrOnMainnet" });
+    await expect(lobstr.signTransaction()).rejects.toMatchObject({ message: "LobstrOnMainnet" });
   });
 });
