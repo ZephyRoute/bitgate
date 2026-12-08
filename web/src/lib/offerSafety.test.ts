@@ -74,3 +74,27 @@ describe("minWindowFor", () => {
     expect(minWindowFor(6)).toBe(150 * 60);
   });
 });
+
+describe("offerRisk on the seller", () => {
+  const seller = "GSELLER";
+  const usdc = { ...usdcOffer, id: 1n, maker: seller };
+  const foreign = { ...usdcOffer, id: 2n, maker: "GOTHER", token: "CDKVJOISYM4BWV2UQKNPBZJBPK7DX3GMK2RPZNYW2LUG7GMPNEH42TVT" };
+
+  it("flags a seller who offered another token, even if that offer is closed", () => {
+    const own = { ...foreign, maker: seller, cancelled: true, remaining: 0n, activeTrade: null };
+    expect(offerRisk(usdc, [usdc, own])).toBe("maker");
+  });
+
+  it("flags a seller who reserved an offer of another token", () => {
+    expect(offerRisk(usdc, [usdc, foreign], [{ offerId: 2n, taker: seller }])).toBe("maker");
+  });
+
+  it("accepts a seller who only traded USDC, whatever others did", () => {
+    const otherUsdc = { ...usdc, id: 3n, maker: "GOTHER" };
+    const trades = [
+      { offerId: 2n, taker: "GSOMEONE" },
+      { offerId: 3n, taker: seller },
+    ];
+    expect(offerRisk(usdc, [usdc, foreign, otherUsdc], trades)).toBeNull();
+  });
+});
