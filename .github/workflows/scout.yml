@@ -1,0 +1,48 @@
+name: Scout
+
+# Static analysis of the escrow contract with Scout (https://github.com/CoinFabrik/scout-audit).
+on:
+  pull_request:
+    paths: ["contracts/**", "Cargo.toml", "Cargo.lock", ".github/workflows/scout.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # 0.3.17, pinned by digest.
+  SCOUT_IMAGE: coinfabrik/scout@sha256:216faf0b3c413cbe69770b0e2f999b9d45fa5bcb481940e8af4be1a48a7a54a5
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Scout 0.3.17 clones rust-clippy and expects its old default branch name, `master`
+      # (CoinFabrik/scout-audit#350). Git is pointed at a copy where `main` has that name.
+      - name: Prepare rust-clippy for Scout
+        run: |
+          git clone --quiet --single-branch --branch main https://github.com/rust-lang/rust-clippy "$RUNNER_TEMP/rust-clippy"
+          git -C "$RUNNER_TEMP/rust-clippy" branch -m main master
+          sudo chown -R root:root "$RUNNER_TEMP/rust-clippy" # the user inside the container
+      - name: Run Scout
+        run: |
+          docker run --rm \
+            -v "$PWD:/scoutme" -w /scoutme/contracts/bitgate-escrow \
+            -v "$RUNNER_TEMP/rust-clippy:/rust-clippy:ro" \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=url./rust-clippy.insteadOf \
+            -e GIT_CONFIG_VALUE_0=https://github.com/rust-lang/rust-clippy \
+            -e SCOUT_OFFLINE=1 \
+            --entrypoint cargo "$SCOUT_IMAGE" scout-audit \
+            --local-detectors /scout-audit/nightly --scout-source /scout-audit \
+            --output-format html,json,md
+      # Scout reports findings without failing the job: they are reviewed by hand.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: scout-report
+          path: contracts/bitgate-escrow/report.*
+          if-no-files-found: error
