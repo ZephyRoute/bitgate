@@ -5,16 +5,16 @@ import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin"
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
 import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
 import { manualPaymentProblem, pickPayment, type Payment } from "../lib/payment";
-import { sharesScript } from "../lib/offerSafety";
+import { makerTradedOtherTokens, sharesScript } from "../lib/offerSafety";
 import { ProofNotReady, getProof, type Proof } from "../lib/proof";
 import {
-  allOffers,
   claimTrade,
   dryRunClaim,
   expireTrade,
   getFeeBps,
   getOffer,
   getTrade,
+  offersForSafety,
   tradeForTxid,
   verifyWithWritz,
   type Offer,
@@ -235,11 +235,13 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   const feeBps = usePoll(getFeeBps, 0, []);
   const btcAddress = scriptToAddress(offer.btcScript);
   // Pay instructions only while no other live offer receives at this address: the seller could
-  // otherwise settle a duplicate offer's trade with this payment (threat A1). Checked again every
-  // minute, because a duplicate can appear after the reservation. Hidden while the check loads.
-  const offers = usePoll(allOffers, 60_000, []);
-  const sharedNow = offers.data ? sharesScript(offer, offers.data) : null;
-  const payAddress = sharedNow === false ? btcAddress : null;
+  // otherwise settle a duplicate offer's trade with this payment (threat A1). Nor if the seller has
+  // traded another token, which could block the release. Checked again every minute, because both
+  // can happen after the reservation. Hidden while the check loads.
+  const offers = usePoll(offersForSafety, 60_000, []);
+  const sharedNow = offers.data ? sharesScript(offer, offers.data.offers) : null;
+  const makerRisk = offers.data ? makerTradedOtherTokens(offer, offers.data.offers, offers.data.trades) : null;
+  const payAddress = sharedNow === false && makerRisk === false ? btcAddress : null;
   const expired = now > trade.deadline;
 
   const [manualTxid, setManualTxid] = useState("");
@@ -386,6 +388,14 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               {t(
                 "No pagues: otra oferta abierta usa ahora esta misma dirección Bitcoin, y tu pago podría liquidar el trade de esa otra oferta en lugar del tuyo. Si el plazo vence sin pago, pierdes solo el bono.",
                 "Do not pay: another open offer now uses this same Bitcoin address, and your payment could settle that offer's trade instead of yours. If the window ends unpaid, you only lose the bond.",
+              )}
+            </Notice>
+          )}
+          {!payment && btcAddress && !expired && role !== "seller" && sharedNow === false && makerRisk === true && (
+            <Notice kind="error">
+              {t(
+                "No pagues: quien vende ha operado en este contrato con otro token, y eso podría impedir que liberes tu compra. Si el plazo vence sin pago, pierdes solo el bono.",
+                "Do not pay: this seller has traded another token on this contract, which could stop you from releasing your purchase. If the window ends unpaid, you only lose the bond.",
               )}
             </Notice>
           )}
