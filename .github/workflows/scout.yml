@@ -40,9 +40,9 @@ jobs:
             --entrypoint cargo "$SCOUT_IMAGE" scout-audit \
             --local-detectors /scout-audit/nightly --scout-source /scout-audit \
             --output-format html,json,md
-      - name: Collect the report
-        if: always()
-        run: |
-          sudo chown -R "$USER" .
-          git status --short --ignored
-          find . -iname "*report*" -not -path "*/deps/*" | head -20
+      # Scout reports findings without failing the job: they are reviewed by hand.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: scout-report
+          path: contracts/bitgate-escrow/report.*
+          if-no-files-found: error
