@@ -11,6 +11,5 @@ Stellar development skills used when working on this repository with Claude Code
 | `standards` | SEPs and CAPs |
 | `deploy-stellar-mainnet` | The checklist to run before any mainnet deployment |
 | `review-edge-case-hunter` | Listing unhandled branches and boundaries in a diff |
-| `scf-round-watcher` | The status of the open Stellar Community Fund round |
 
 The skills are instructions for the agent. Nothing here runs in the app, the contract or CI.
