@@ -132,7 +132,7 @@ contracts/bitgate-escrow/   Soroban contract (Rust, soroban-sdk 26)
   src/lib.rs                escrow: offers, reservations, claim, expiry, fees
   src/test.rs               tests against the deployed Writz WASM and real signet data
   fixtures/                 bitcoin_spv_testnet.wasm and the recorded proof
-web/                        React + Vite app (Varial, @stellar/stellar-sdk)
+web/                        React + Vite app (Stellar Wallets Kit, @stellar/stellar-sdk)
   src/lib/proof.ts          Writz relayer client and the Esplora fallback
   src/lib/bitcoin.ts        signet addresses, witness stripping, txid, BIP21
   src/ui/TradePage.tsx      live trade tracker: pay, confirm, prove, release
@@ -154,7 +154,7 @@ sha256sum target/wasm32v1-none/release/bitgate_escrow.wasm
 
 CI prints this hash on every run. The reference build is Linux with the pinned toolchain, as in CI: other systems can embed different paths and give a different hash. The escrow live on testnet was deployed before the toolchain was pinned, so its WASM does not rebuild from this tree; the next deployment records its commit and hash here.
 
-Web app (Varial, formerly Freighter, on Testnet):
+Web app (guest mode, or a Stellar wallet on Testnet through [Stellar Wallets Kit](https://stellarwalletskit.dev/)):
 
 ```bash
 cd web

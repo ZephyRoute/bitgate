@@ -181,7 +181,7 @@ function Header() {
           <>
             <GuestButton small secondary />
             <button className="btn btn-ghost btn-sm" onClick={connect} disabled={connecting}>
-              {t("Conectar Varial", "Connect Varial")}
+              {t("Conectar wallet", "Connect wallet")}
             </button>
           </>
         )}

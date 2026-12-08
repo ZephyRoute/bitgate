@@ -60,12 +60,14 @@ export function guestSigner(address: string): Keypair | null {
   return kp.publicKey() === address ? kp : null;
 }
 
-export type WalletMode = "varial" | "guest";
+/** "wallet" is any Stellar wallet connected through Stellar Wallets Kit. */
+export type WalletMode = "wallet" | "guest";
 
 export function savedWalletMode(): WalletMode | null {
   const m = load(MODE_KEY);
-  if (m === "freighter") return "varial"; // saved before the wallet was renamed
-  return m === "guest" || m === "varial" ? m : null;
+  // "freighter" and "varial" were saved before the app moved to the kit.
+  if (m === "freighter" || m === "varial") return "wallet";
+  return m === "guest" || m === "wallet" ? m : null;
 }
 
 export function saveWalletMode(mode: WalletMode | null): void {

@@ -89,11 +89,23 @@ const ERROR_TEXT: Record<string, [string, string]> = {
     "El light client rechazó una reorganización demasiado profunda. Avísale al equipo.",
     "The light client rejected a reorg that is too deep. Let the team know.",
   ],
-  VarialMissing: [
-    "Instala la extensión Varial (antes Freighter) desde varialwallet.com y vuelve a intentar.",
-    "Install the Varial extension (formerly Freighter) from varialwallet.com and try again.",
+  PopupBlocked: [
+    "El navegador bloqueó la ventana de tu wallet y no se firmó nada. Permite las ventanas emergentes de este sitio y vuelve a intentar.",
+    "The browser blocked your wallet's window and nothing was signed. Allow pop-ups for this site and try again.",
   ],
-  WrongNetwork: ["Cambia Varial a Testnet.", "Switch Varial to Testnet."],
+  WalletRejected: ["Rechazaste la firma en tu wallet. No se envió nada.", "You rejected the request in your wallet. Nothing was sent."],
+  WalletWindowClosed: [
+    "Se cerró la ventana de tu wallet y no se firmó nada. Vuelve a intentar.",
+    "Your wallet's window was closed and nothing was signed. Try again.",
+  ],
+  WalletChangedTransaction: [
+    "Tu wallet devolvió una transacción distinta de la que pidió BitGate, así que no se envió.",
+    "Your wallet returned a different transaction from the one BitGate asked for, so it was not sent.",
+  ],
+  WrongNetwork: [
+    "Tu wallet está en otra red. Cámbiala a Testnet y vuelve a conectar.",
+    "Your wallet is on another network. Switch it to Testnet and connect again.",
+  ],
 };
 
 export function errorText(e: unknown, lang: Lang): string {

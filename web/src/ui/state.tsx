@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { chainNow, setChainTime } from "../lib/clock";
 import { tipHeight } from "../lib/esplora";
 import { ensureGuestStellar, guestSigner, savedWalletMode, saveWalletMode } from "../lib/guest";
+import { disconnectStellarWallet } from "../lib/wallets";
 import {
   accountState,
   addUsdcTrustline,
@@ -157,8 +158,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [setupStep, setSetupStep] = useState<string | null>(null);
 
   useEffect(() => {
-    if (savedWalletMode() === "guest") setAddress(ensureGuestStellar());
-    else knownWalletAddress().then((a) => a && setAddress(a));
+    const mode = savedWalletMode();
+    if (mode === "guest") setAddress(ensureGuestStellar());
+    // Only for someone who connected a wallet before: restoring one downloads the wallet kit.
+    else if (mode === "wallet") knownWalletAddress().then((a) => a && setAddress(a));
   }, []);
 
   useEffect(() => {
@@ -173,9 +176,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       setAddress(await connectWallet());
-      saveWalletMode("varial");
+      saveWalletMode("wallet");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      if (message !== "WalletCancelled") setError(message);
     } finally {
       setConnecting(false);
     }
@@ -215,6 +219,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     saveWalletMode(null);
+    disconnectStellarWallet();
     setAddress(null);
     setAccount(null);
   }, []);
