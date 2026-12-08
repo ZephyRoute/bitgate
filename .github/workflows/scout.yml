@@ -1,0 +1,35 @@
+name: Scout
+
+# Static analysis of the escrow contract with Scout (https://github.com/CoinFabrik/scout-audit).
+on:
+  pull_request:
+    paths: ["contracts/**", "Cargo.toml", "Cargo.lock", ".github/workflows/scout.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # 0.3.17, pinned by digest.
+  SCOUT_IMAGE: coinfabrik/scout@sha256:216faf0b3c413cbe69770b0e2f999b9d45fa5bcb481940e8af4be1a48a7a54a5
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Run Scout
+        run: |
+          docker run --rm -e SCOUT_OFFLINE=1 -v "$PWD:/scoutme" -w /scoutme/contracts/bitgate-escrow \
+            --entrypoint cargo "$SCOUT_IMAGE" scout-audit \
+            --local-detectors /scout-audit/nightly --scout-source /scout-audit \
+            --output-format html,json,md
+      - name: Collect the report
+        if: always()
+        run: |
+          sudo chown -R "$USER" .
+          git status --short --ignored
+          find . -iname "*report*" -not -path "./node_modules/*" -not -path "*/deps/*" | head -20
