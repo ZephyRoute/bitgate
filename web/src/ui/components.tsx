@@ -102,6 +102,10 @@ const ERROR_TEXT: Record<string, [string, string]> = {
     "Tu wallet devolvió una transacción distinta de la que pidió BitGate, así que no se envió.",
     "Your wallet returned a different transaction from the one BitGate asked for, so it was not sent.",
   ],
+  LobstrOnMainnet: [
+    "LOBSTR estará disponible cuando BitGate esté en mainnet. Por ahora usa Varial o Albedo, o prueba sin wallet.",
+    "LOBSTR will be available when BitGate is on mainnet. For now, use Varial or Albedo, or try it without a wallet.",
+  ],
   WrongNetwork: [
     "Tu wallet está en otra red. Cámbiala a Testnet y vuelve a conectar.",
     "Your wallet is on another network. Switch it to Testnet and connect again.",

@@ -1,7 +1,8 @@
 /**
  * Stellar wallets through Stellar Wallets Kit. Only wallets tested by hand on
- * testnet are offered: Varial and Albedo. The kit is loaded on first use so the
- * guest flow and the read-only pages do not download it.
+ * testnet can connect: Varial and Albedo. LOBSTR is listed for mainnet. The kit
+ * is loaded on first use so the guest flow and the read-only pages do not
+ * download it.
  *
  * The kit keeps the selected wallet and the connected address in
  * localStorage, so a returning user is restored without opening the wallet.
@@ -12,6 +13,30 @@ import { CONFIG } from "../config";
 type Kit = typeof import("@creit.tech/stellar-wallets-kit/sdk").StellarWalletsKit;
 
 let ready: Promise<Kit> | null = null;
+
+/**
+ * LOBSTR's extension API has no way to ask for testnet, so on testnet the picker lists it, marked as
+ * a mainnet wallet, and choosing it explains why. On mainnet, replace this with the kit's `LobstrModule`.
+ */
+export function lobstrOnMainnet<T>(moduleType: T) {
+  const refuse = async (): Promise<never> => {
+    throw { code: -3, message: "LobstrOnMainnet" };
+  };
+  return {
+    moduleType,
+    productId: "lobstr",
+    productName: "LOBSTR (on mainnet)",
+    productUrl: "https://lobstr.co",
+    productIcon: "https://stellar.creit.tech/wallet-icons/lobstr.png",
+    // "Available" only so that the kit calls getAddress instead of inviting the user to install it.
+    isAvailable: async () => true,
+    getAddress: refuse,
+    signTransaction: refuse,
+    signAuthEntry: refuse,
+    signMessage: refuse,
+    getNetwork: refuse,
+  };
+}
 
 function kit(): Promise<Kit> {
   ready ??= (async () => {
@@ -26,6 +51,7 @@ function kit(): Promise<Kit> {
       modules: [
         new varial.VarialModule(),
         new albedo.AlbedoModule(),
+        lobstrOnMainnet(types.ModuleType.HOT_WALLET),
       ],
       network: CONFIG.networkPassphrase as (typeof types.Networks)[keyof typeof types.Networks],
       theme: dark ? types.SwkAppDarkTheme : types.SwkAppLightTheme,
@@ -83,7 +109,13 @@ export async function connectStellarWallet(): Promise<string> {
   } catch (e) {
     // The kit rejects with code -1 when the user closes the picker.
     if ((e as { code?: unknown } | null)?.code === -1) throw new Error("WalletCancelled");
-    throw asError(e, "Wallet connection failed");
+    const error = asError(e, "Wallet connection failed");
+    if (error.message === "LobstrOnMainnet") {
+      await k.disconnect().catch(() => undefined);
+      // The kit lists recently chosen wallets first; this one should not move up.
+      localStorage.removeItem("@StellarWalletsKit/usedWalletsIds");
+    }
+    throw error;
   }
   let passphrase: string | null = null;
   try {
