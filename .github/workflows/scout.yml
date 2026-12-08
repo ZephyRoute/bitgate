@@ -30,6 +30,13 @@ jobs:
           sudo chown -R root:root "$RUNNER_TEMP/rust-clippy" # the user inside the container
       - name: Run Scout
         run: |
+          docker run --rm \
+            -v "$PWD:/scoutme" -w /scoutme/contracts/bitgate-escrow \
+            -v "$RUNNER_TEMP/rust-clippy:/rust-clippy:ro" \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=url./rust-clippy.insteadOf \
+            -e GIT_CONFIG_VALUE_0=https://github.com/rust-lang/rust-clippy \
+            -e SCOUT_OFFLINE=1 \
             --entrypoint cargo "$SCOUT_IMAGE" scout-audit \
             --local-detectors /scout-audit/nightly --scout-source /scout-audit \
             --output-format html,json,md
@@ -38,4 +45,4 @@ jobs:
         run: |
           sudo chown -R "$USER" .
           git status --short --ignored
-          find . -iname "*report*" -not -path "./node_modules/*" -not -path "*/deps/*" | head -20
+          find . -iname "*report*" -not -path "*/deps/*" | head -20
