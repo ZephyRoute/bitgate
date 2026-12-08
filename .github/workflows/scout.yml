@@ -27,9 +27,9 @@ jobs:
         run: |
           git clone --quiet --single-branch --branch main https://github.com/rust-lang/rust-clippy "$RUNNER_TEMP/rust-clippy"
           git -C "$RUNNER_TEMP/rust-clippy" branch -m main master
+          sudo chown -R root:root "$RUNNER_TEMP/rust-clippy" # the user inside the container
       - name: Run Scout
         run: |
-          docker run --rm -e SCOUT_OFFLINE=1 -v "$PWD:/scoutme" -w /scoutme/contracts/bitgate-escrow             -v "$RUNNER_TEMP/rust-clippy:/rust-clippy:ro"             -e GIT_CONFIG_COUNT=2             -e GIT_CONFIG_KEY_0=url./rust-clippy.insteadOf -e GIT_CONFIG_VALUE_0=https://github.com/rust-lang/rust-clippy             -e GIT_CONFIG_KEY_1=safe.directory -e "GIT_CONFIG_VALUE_1=*" \
             --entrypoint cargo "$SCOUT_IMAGE" scout-audit \
             --local-detectors /scout-audit/nightly --scout-source /scout-audit \
             --output-format html,json,md
