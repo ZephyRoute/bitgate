@@ -33,9 +33,9 @@ export function Market() {
 
   const all = offers.data ?? [];
   // Only offers a buyer can take safely: USDC, a window that fits the confirmations, and a
-  // segwit script no other live offer shares.
-  const list = all.filter((o) => offerRisk(o, all) === null);
+  // segwit script no other live offer shares, from a seller who has only traded USDC.
   const tradeList = trades.data ?? [];
+  const list = all.filter((o) => offerRisk(o, all, tradeList) === null);
   const tradeById = new Map(tradeList.map((tr) => [tr.id, tr]));
   const activeOf = (o: Offer) => (o.activeTrade != null ? tradeById.get(o.activeTrade) : undefined);
   const stateOf = (o: Offer) => offerState(o, activeOf(o), now);

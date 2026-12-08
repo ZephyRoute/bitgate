@@ -4,7 +4,7 @@ import { scriptToAddress } from "../lib/bitcoin";
 import { fmtBtc, fmtDuration, fmtPct, fmtSats, fmtToken, fmtUsd, parseToken, usdPerBtc } from "../lib/format";
 import { addressTxs } from "../lib/esplora";
 import { unclaimedFreshPayment } from "../lib/payment";
-import { allOffers, bestTip, cancelOffer, getFeeBps, getOffer, getReputation, getTrade, takeOffer, tradeForTxid, type Offer, type Trade } from "../lib/stellar";
+import { bestTip, cancelOffer, getFeeBps, getOffer, getReputation, getTrade, offersForSafety, takeOffer, tradeForTxid, type Offer, type Trade } from "../lib/stellar";
 import { AccountLink, ActionButton, Badge, Countdown, ExtLink, Notice, Row, Spinner, VsMarket, errorText } from "./components";
 import { ShareOffer } from "./Guest";
 import { hasLapsedReservation, offerState, takeableAmount } from "../lib/offerState";
@@ -29,8 +29,9 @@ export function OfferPage({ id }: { id: bigint }) {
     15_000,
     [String(offer.data?.activeTrade)],
   );
-  // Every offer, to refuse a reservation on a script another live offer shares (threat A1).
-  const offers = usePoll(allOffers, 60_000, []);
+  // Every offer, to refuse a reservation on a script another live offer shares (threat A1) or from a
+  // seller who has traded other tokens.
+  const offers = usePoll(offersForSafety, 60_000, []);
 
   if (offer.error) return <Notice kind="error">{errorText(offer.error, lang)}</Notice>;
   if (!offer.data) return <Spinner />;
@@ -43,7 +44,7 @@ export function OfferPage({ id }: { id: bigint }) {
   const price = usdPerBtc(o.satsPerToken);
   const isMaker = address === o.maker;
   const rep = reputation.data;
-  const risk = offerRisk(o, offers.data ?? []);
+  const risk = offerRisk(o, offers.data?.offers, offers.data?.trades);
 
   return (
     <div className="page-grid">
@@ -182,6 +183,14 @@ export function OfferPage({ id }: { id: bigint }) {
             {t(
               "Otra oferta abierta recibe pagos en la misma dirección Bitcoin. Un pago tuyo podría liquidar el trade de la otra oferta, así que BitGate no permite reservarla.",
               "Another open offer receives payments at the same Bitcoin address. Your payment could settle the other offer's trade, so BitGate does not let you reserve it.",
+            )}
+          </Notice>
+        )}
+        {state === "open" && !isMaker && risk === "maker" && (
+          <Notice kind="error">
+            {t(
+              "Quien vende ha operado en este contrato con otro token, y eso podría impedir que liberes tu compra después de pagar. BitGate no permite reservar esta oferta.",
+              "This seller has traded another token on this contract, which could stop you from releasing your purchase after paying. BitGate does not let you reserve this offer.",
             )}
           </Notice>
         )}
@@ -374,10 +383,10 @@ function TakePanel({ offer }: { offer: Offer }) {
         <ActionButton
           disabled={!valid || !lagAllowsReservation(lag)}
           onRun={async () => {
-            // Check the shared-address rule again on fresh data: a duplicate offer could have
-            // appeared since the page loaded.
-            const fresh = await allOffers();
-            const current = fresh.find((o) => o.id === offer.id);
+            // Check the offer again on fresh data: a duplicate address or a trade in another token
+            // could have appeared since the page loaded.
+            const fresh = await offersForSafety();
+            const current = fresh.offers.find((o) => o.id === offer.id);
             const tip = (await bestTip())?.height;
             const late =
               btcAddress && tip != null
@@ -399,11 +408,11 @@ function TakePanel({ offer }: { offer: Offer }) {
                 ),
               );
             }
-            if (!current || offerRisk(current, fresh) !== null) {
+            if (!current || offerRisk(current, fresh.offers, fresh.trades) !== null) {
               throw new Error(
                 t(
-                  "Esta oferta ya no es segura para reservar: otra oferta usa ahora la misma dirección Bitcoin.",
-                  "This offer is no longer safe to reserve: another offer now uses the same Bitcoin address.",
+                  "Esta oferta ya no es segura para reservar. Recarga la página para ver el motivo.",
+                  "This offer is no longer safe to reserve. Reload the page to see why.",
                 ),
               );
             }

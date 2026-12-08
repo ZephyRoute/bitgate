@@ -403,6 +403,16 @@ export async function allTrades(): Promise<Trade[]> {
   return mapReliably(ids, 6, (id) => getTrade(id));
 }
 
+/**
+ * What the offer safety checks need: every offer, and every trade if some offer sells another token.
+ * Without such an offer the trades change nothing, so they are not read.
+ */
+export async function offersForSafety(): Promise<{ offers: Offer[]; trades: Trade[] }> {
+  const offers = await allOffers();
+  const trades = offers.some((o) => o.token !== CONFIG.usdcId) ? await allTrades() : [];
+  return { offers, trades };
+}
+
 /** Simulates `claim`: what the escrow would answer to this proof right now. */
 export async function dryRunClaim(tradeId: bigint, proof: SorobanProofArgs): Promise<void> {
   await readEscrow("claim", [u64(tradeId), ...proofArgs(proof)]);
