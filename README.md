@@ -34,7 +34,10 @@ This is idea #1 on Writz's own [What to build on Writz](https://docs.writz.xyz/d
 ## How it works
 
 <p align="center">
-  <img src="docs/img/order-flow.svg" alt="Sequence of a BitGate order: create_offer, take, BTC payment, claim with an SPV proof, release" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/order-flow-dark.svg">
+    <img src="docs/img/order-flow.svg" alt="Sequence of a BitGate order: create_offer, take, BTC payment, claim with an SPV proof, release" width="100%">
+  </picture>
 </p>
 
 1. **The seller** locks USDC in an offer: amount, price in sats per USDC, their Bitcoin address, the confirmations they require, how long a buyer has to pay, and the bond a buyer must post.
@@ -69,7 +72,10 @@ Partial fills and on-chain reputation per address (sales, buys, lapsed reservati
 No escrow is trustless end to end, so this is the full list.
 
 <p align="center">
-  <img src="docs/img/trust-model.svg" alt="What the contract enforces, what is trusted and what is replaceable" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/trust-model-dark.svg">
+    <img src="docs/img/trust-model.svg" alt="What the contract enforces, what is trusted and what is replaceable" width="100%">
+  </picture>
 </p>
 
 - **The Writz light client.** The escrow believes `bitcoin-spv` about which Bitcoin blocks exist and how deep a transaction is. Each header is checked for proof of work and chain linkage, but on signet blocks are authorised by a signature the contract does not verify and the difficulty is low, so Writz restricts header submission to its own relayer. On testnet that submitter, and the Writz admin key that can name a different submitter, are trusted.
@@ -82,7 +88,10 @@ Everything else can be replaced without asking anyone: the web app is one client
 ## Architecture
 
 <p align="center">
-  <img src="docs/img/architecture.svg" alt="BitGate architecture across Bitcoin signet, Stellar testnet and off-chain helpers" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
+    <img src="docs/img/architecture.svg" alt="BitGate architecture across Bitcoin signet, Stellar testnet and off-chain helpers" width="100%">
+  </picture>
 </p>
 
 ## Writz integration

@@ -1,75 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 310" width="920" height="310" role="img" aria-label="BitGate trust model">
-<title>BitGate trust model</title>
-<style>
-  .bg{fill:#ffffff}
-  .ink{fill:#15181d}
-  .muted{fill:#5b6470}
-  .box{fill:#ffffff;stroke:#c9ced6;stroke-width:1.2}
-  .key{fill:#fff6ea;stroke:#e8891c;stroke-width:1.6}
-  .zone{fill:#f6f4ef;stroke:none}
-  .line{stroke:#5b6470;stroke-width:1.4;fill:none}
-  .accent{stroke:#e8891c;stroke-width:1.8;fill:none}
-  .dash{stroke:#8a929c;stroke-width:1.2;stroke-dasharray:5 4;fill:none}
-  .arrow{fill:#5b6470}
-  .arrowA{fill:#e8891c}
-  .ok{fill:#eef7f0;stroke:#3f8f5a;stroke-width:1.4}
-  .warn{fill:#fff6ea;stroke:#e8891c;stroke-width:1.4}
-  .free{fill:#f3f4f6;stroke:#8a929c;stroke-width:1.4}
-  .okT{fill:#2f7448}.warnT{fill:#b5650c}.freeT{fill:#5b6470}
-  text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
-  .t{font-size:14px;font-weight:600}
-  .h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-  .s{font-size:12px}
-  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
-  @media (prefers-color-scheme: dark){
-    .bg{fill:#0f1216}
-    .ink{fill:#e8eaed}
-    .muted{fill:#9aa3ad}
-    .box{fill:#171b21;stroke:#353c46}
-    .key{fill:#2a1f12;stroke:#e8891c}
-    .zone{fill:#151a20}
-    .line{stroke:#9aa3ad}
-    .dash{stroke:#6b737d}
-    .arrow{fill:#9aa3ad}
-    .ok{fill:#13241a;stroke:#4fae6f}.warn{fill:#2a1f12;stroke:#e8891c}.free{fill:#1b2027;stroke:#6b737d}
-    .okT{fill:#7fd09b}.warnT{fill:#f0a64a}.freeT{fill:#9aa3ad}
-  }
-</style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 424" width="960" height="424" role="img" aria-labelledby="trust-model-title trust-model-desc">
+<title id="trust-model-title">BitGate trust model</title>
+<desc id="trust-model-desc">What the escrow contract enforces, what users have to trust, and what anyone can replace.</desc>
 <defs>
-  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker>
-  <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowA"/></marker>
+<marker id="a" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#8a919b"/></marker>
+<marker id="a-acc" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#e8891c"/></marker>
+<marker id="a-open" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polyline points="0 0.5, 8 3.5, 0 6.5" fill="none" stroke="#8a919b" stroke-width="1.3"/></marker>
 </defs>
-<rect class="bg" width="920" height="310" rx="12"/>
-<rect x="20" y="20" width="280" height="270" rx="10" class="ok"/>
-<text x="38" y="50" class="h okT" text-anchor="start">Enforced by the contract</text>
-<text x="38" y="80" class="ink" text-anchor="start">BTC payment proven by the Writz</text>
-<text x="38" y="98" class="ink" text-anchor="start">light client, with the offer's</text>
-<text x="38" y="116" class="ink" text-anchor="start">confirmations</text>
-<text x="38" y="143" class="ink" text-anchor="start">Paid to the seller's script, at</text>
-<text x="38" y="161" class="ink" text-anchor="start">least the sats due</text>
-<text x="38" y="188" class="ink" text-anchor="start">Mined above the trade's height</text>
-<text x="38" y="206" class="ink" text-anchor="start">floor; each txid settles one trade</text>
-<text x="38" y="233" class="ink" text-anchor="start">claim pays only the trade's buyer</text>
-<text x="38" y="260" class="ink" text-anchor="start">No upgrade function: the code</text>
-<text x="38" y="278" class="ink" text-anchor="start">cannot be swapped</text>
-<rect x="320" y="20" width="280" height="270" rx="10" class="warn"/>
-<text x="338" y="50" class="h warnT" text-anchor="start">Trusted</text>
-<text x="338" y="80" class="ink" text-anchor="start">Writz bitcoin-spv and its header</text>
-<text x="338" y="98" class="ink" text-anchor="start">submitter (on signet, Writz's</text>
-<text x="338" y="116" class="ink" text-anchor="start">relayer)</text>
-<text x="338" y="143" class="ink" text-anchor="start">BitGate admin key: can repoint</text>
-<text x="338" y="161" class="ink" text-anchor="start">the light client, set the fee</text>
-<text x="338" y="179" class="ink" text-anchor="start">(capped at 1%), hand over admin.</text>
-<text x="338" y="197" class="ink" text-anchor="start">No direct access to locked USDC,</text>
-<text x="338" y="215" class="ink" text-anchor="start">but the light client it picks</text>
-<text x="338" y="233" class="ink" text-anchor="start">is believed</text>
-<text x="338" y="260" class="ink" text-anchor="start">Circle, issuer of USDC</text>
-<rect x="620" y="20" width="280" height="270" rx="10" class="free"/>
-<text x="638" y="50" class="h freeT" text-anchor="start">Replaceable</text>
-<text x="638" y="80" class="ink" text-anchor="start">The web app: any client can call</text>
-<text x="638" y="98" class="ink" text-anchor="start">the contract</text>
-<text x="638" y="125" class="ink" text-anchor="start">Writz proof relayer: the browser</text>
-<text x="638" y="143" class="ink" text-anchor="start">rebuilds the proof from Esplora</text>
-<text x="638" y="170" class="ink" text-anchor="start">Whoever submits claim</text>
-<text x="638" y="197" class="ink" text-anchor="start">Reflector price: display only</text>
+<rect x="0.5" y="0.5" width="959" height="423" rx="12" fill="#fbfaf7" stroke="#e6e1d6"/>
+<rect x="20" y="20" width="328" height="384" rx="10" fill="#ffffff" stroke="#8a919b" stroke-width="1"/>
+<text x="40" y="48" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#6a717b" text-anchor="start" letter-spacing="0.1em">ENFORCED</text>
+<text x="40" y="74" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="650" fill="#15181d" text-anchor="start">Enforced by the contract</text>
+<text x="40" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">Checked on every claim</text>
+<line x1="40" y1="112" x2="328" y2="112" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="40" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">BTC payment proven</text>
+<text x="40" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">by the Writz light client, with the</text>
+<text x="40" y="169" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">confirmations the offer asks for</text>
+<line x1="40" y1="174" x2="328" y2="174" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="40" y="196" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Right address, enough sats</text>
+<text x="40" y="214" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">paid to the seller's script, at least the sats</text>
+<text x="40" y="231" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">due</text>
+<line x1="40" y1="236" x2="328" y2="236" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="40" y="258" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Fresh and used once</text>
+<text x="40" y="276" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">mined above the trade's height floor; one txid</text>
+<text x="40" y="293" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">settles one trade</text>
+<line x1="40" y1="298" x2="328" y2="298" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="40" y="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Only the buyer is paid</text>
+<text x="40" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">claim pays the trade's buyer, whoever sends it</text>
+<line x1="40" y1="343" x2="328" y2="343" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="40" y="365" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Code cannot change</text>
+<text x="40" y="383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">the contract has no upgrade function</text>
+<rect x="368" y="20" width="312" height="384" rx="10" fill="#fdf1e1" stroke="#e8891c" stroke-width="1.6"/>
+<text x="388" y="48" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#9a5205" text-anchor="start" letter-spacing="0.1em">TRUSTED</text>
+<text x="388" y="74" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="650" fill="#15181d" text-anchor="start">Trusted</text>
+<text x="388" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">What you rely on</text>
+<line x1="388" y1="112" x2="660" y2="112" stroke="#e8891c" stroke-opacity="0.35"/>
+<text x="388" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Writz light client</text>
+<text x="388" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">bitcoin-spv, its header submitter on signet,</text>
+<text x="388" y="169" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">and it staying live</text>
+<line x1="388" y1="174" x2="660" y2="174" stroke="#e8891c" stroke-opacity="0.35"/>
+<text x="388" y="196" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">BitGate admin key</text>
+<text x="388" y="214" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">can repoint the light client, set the fee (at</text>
+<text x="388" y="231" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">most 1%) and hand over the role. No direct</text>
+<text x="388" y="248" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">access to locked USDC, but the light client</text>
+<text x="388" y="265" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">it picks is believed</text>
+<line x1="388" y1="270" x2="660" y2="270" stroke="#e8891c" stroke-opacity="0.35"/>
+<text x="388" y="292" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Circle</text>
+<text x="388" y="310" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">issuer of USDC</text>
+<rect x="700" y="20" width="240" height="384" rx="10" fill="#f3f0e9" stroke="#8a919b" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="720" y="48" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#6a717b" text-anchor="start" letter-spacing="0.1em">REPLACEABLE</text>
+<text x="720" y="74" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="650" fill="#15181d" text-anchor="start">Replaceable</text>
+<text x="720" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">Anyone can swap them</text>
+<line x1="720" y1="112" x2="920" y2="112" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="720" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">The web app</text>
+<text x="720" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">any client can call the contract</text>
+<line x1="720" y1="157" x2="920" y2="157" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="720" y="179" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Writz proof relayer</text>
+<text x="720" y="197" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">the browser rebuilds the proof</text>
+<text x="720" y="214" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">from Esplora</text>
+<line x1="720" y1="219" x2="920" y2="219" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="720" y="241" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Who sends claim</text>
+<text x="720" y="259" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">anyone can</text>
+<line x1="720" y1="264" x2="920" y2="264" stroke="#e6e1d6" stroke-opacity="1"/>
+<text x="720" y="286" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#15181d" text-anchor="start">Reflector price</text>
+<text x="720" y="304" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#545b65" text-anchor="start">display only</text>
 </svg>

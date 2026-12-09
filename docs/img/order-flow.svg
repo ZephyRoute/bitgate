@@ -1,72 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 640" width="920" height="640" role="img" aria-label="How a BitGate order settles">
-<title>How a BitGate order settles</title>
-<style>
-  .bg{fill:#ffffff}
-  .ink{fill:#15181d}
-  .muted{fill:#5b6470}
-  .box{fill:#ffffff;stroke:#c9ced6;stroke-width:1.2}
-  .key{fill:#fff6ea;stroke:#e8891c;stroke-width:1.6}
-  .zone{fill:#f6f4ef;stroke:none}
-  .line{stroke:#5b6470;stroke-width:1.4;fill:none}
-  .accent{stroke:#e8891c;stroke-width:1.8;fill:none}
-  .dash{stroke:#8a929c;stroke-width:1.2;stroke-dasharray:5 4;fill:none}
-  .arrow{fill:#5b6470}
-  .arrowA{fill:#e8891c}
-  .ok{fill:#eef7f0;stroke:#3f8f5a;stroke-width:1.4}
-  .warn{fill:#fff6ea;stroke:#e8891c;stroke-width:1.4}
-  .free{fill:#f3f4f6;stroke:#8a929c;stroke-width:1.4}
-  .okT{fill:#2f7448}.warnT{fill:#b5650c}.freeT{fill:#5b6470}
-  text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
-  .t{font-size:14px;font-weight:600}
-  .h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-  .s{font-size:12px}
-  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
-  @media (prefers-color-scheme: dark){
-    .bg{fill:#0f1216}
-    .ink{fill:#e8eaed}
-    .muted{fill:#9aa3ad}
-    .box{fill:#171b21;stroke:#353c46}
-    .key{fill:#2a1f12;stroke:#e8891c}
-    .zone{fill:#151a20}
-    .line{stroke:#9aa3ad}
-    .dash{stroke:#6b737d}
-    .arrow{fill:#9aa3ad}
-    .ok{fill:#13241a;stroke:#4fae6f}.warn{fill:#2a1f12;stroke:#e8891c}.free{fill:#1b2027;stroke:#6b737d}
-    .okT{fill:#7fd09b}.warnT{fill:#f0a64a}.freeT{fill:#9aa3ad}
-  }
-</style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 830" width="960" height="830" role="img" aria-labelledby="order-flow-title order-flow-desc">
+<title id="order-flow-title">How a BitGate order settles</title>
+<desc id="order-flow-desc">The seller locks USDC, the buyer reserves and pays BTC, and the escrow releases the USDC once the Writz light client proves the payment; if the buyer never pays, the reservation expires.</desc>
 <defs>
-  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker>
-  <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowA"/></marker>
+<marker id="a" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#8a919b"/></marker>
+<marker id="a-acc" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#e8891c"/></marker>
+<marker id="a-open" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polyline points="0 0.5, 8 3.5, 0 6.5" fill="none" stroke="#8a919b" stroke-width="1.3"/></marker>
 </defs>
-<rect class="bg" width="920" height="640" rx="12"/>
-<rect x="18" y="24" width="144" height="40" rx="9" class="box"/>
-<text x="90" y="49" class="t ink" text-anchor="middle">Seller</text>
-<path d="M90 64V616" class="dash"/>
-<rect x="228" y="24" width="144" height="40" rx="9" class="key"/>
-<text x="300" y="49" class="t ink" text-anchor="middle">BitGate escrow</text>
-<path d="M300 64V616" class="dash"/>
-<rect x="428" y="24" width="144" height="40" rx="9" class="box"/>
-<text x="500" y="49" class="t ink" text-anchor="middle">Buyer</text>
-<path d="M500 64V616" class="dash"/>
-<rect x="608" y="24" width="144" height="40" rx="9" class="box"/>
-<text x="680" y="49" class="t ink" text-anchor="middle">Bitcoin signet</text>
-<path d="M680 64V616" class="dash"/>
-<rect x="768" y="24" width="144" height="40" rx="9" class="box"/>
-<text x="840" y="49" class="t ink" text-anchor="middle">Writz light client</text>
-<path d="M840 64V616" class="dash"/>
-<path d="M94 110L296 110" class="line" marker-end="url(#a)"/><text x="195.0" y="102" class="s ink" text-anchor="middle">1. create_offer: locks USDC</text>
-<text x="195" y="127" class="s muted" text-anchor="middle">price in sats, BTC address, window, bond</text>
-<path d="M496 175L304 175" class="line" marker-end="url(#a)"/><text x="400.0" y="167" class="s ink" text-anchor="middle">2. take: reserves part + posts bond</text>
-<path d="M304 215L836 215" class="line" marker-end="url(#a)"/><text x="570.0" y="207" class="m ink" text-anchor="middle">get_best_tip</text><text x="570.0" y="232" class="s muted" text-anchor="middle">tip becomes the trade's height floor</text>
-<path d="M504 285L676 285" class="line" marker-end="url(#a)"/><text x="590.0" y="277" class="s ink" text-anchor="middle">3. pays BTC (BIP21 QR)</text>
-<path d="M684 330H836" class="dash" marker-end="url(#a)"/>
-<text x="760.0" y="322" class="s muted" text-anchor="middle">block headers</text>
-<path d="M496 390L304 390" class="line" marker-end="url(#a)"/><text x="400.0" y="382" class="s ink" text-anchor="middle">4. claim(proof): anyone can send it</text>
-<path d="M304 430L836 430" class="line" marker-end="url(#a)"/><text x="570.0" y="422" class="m ink" text-anchor="middle">verify_transaction</text><text x="570.0" y="447" class="s muted" text-anchor="middle">inclusion + confirmations</text>
-<rect x="180" y="458" width="240" height="70" rx="8" class="box"/>
-<text x="194" y="480" class="s ink" text-anchor="start">pays the seller's script, &gt;= sats due</text><text x="194" y="497" class="s ink" text-anchor="start">mined above the height floor</text><text x="194" y="514" class="s ink" text-anchor="start">txid never used before</text>
-<path d="M304 560L496 560" class="accent" marker-end="url(#o)"/><text x="400.0" y="552" class="s ink" text-anchor="middle">5. USDC (minus 0.3%) + bond</text>
-<rect x="20" y="586" width="880" height="34" rx="8" class="zone"/>
-<text x="36" y="608" class="s muted" text-anchor="start">If the buyer never pays: the window lapses, expire returns the USDC to the offer and the bond goes to the seller.</text>
+<rect x="0.5" y="0.5" width="959" height="829" rx="12" fill="#fbfaf7" stroke="#e6e1d6"/>
+<line x1="104" y1="92" x2="104" y2="796" stroke="#c9c4b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="292" y1="92" x2="292" y2="796" stroke="#c9c4b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="480" y1="92" x2="480" y2="796" stroke="#c9c4b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="668" y1="92" x2="668" y2="796" stroke="#c9c4b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="856" y1="92" x2="856" y2="796" stroke="#c9c4b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="287" y="480" width="10" height="196" rx="2" fill="#fdf1e1" stroke="#e8891c" stroke-width="1"/>
+<path d="M104,148 L291,148" fill="none" stroke="#8a919b" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="146.9" y="105" width="102.2" height="36" rx="4" fill="#fbfaf7"/>
+<circle cx="139.2" cy="114" r="9" fill="#e8891c"/>
+<text x="139.2" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15181d" text-anchor="middle">1</text>
+<text x="198.0" y="118" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">create_offer</text>
+<text x="198.0" y="133" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">locks the USDC</text>
+<path d="M480,216 L293,216" fill="none" stroke="#8a919b" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="309.2" y="173" width="153.7" height="36" rx="4" fill="#fbfaf7"/>
+<circle cx="355.7" cy="182" r="9" fill="#e8891c"/>
+<text x="355.7" y="186" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15181d" text-anchor="middle">2</text>
+<text x="386.0" y="186" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">take</text>
+<text x="386.0" y="201" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">reserves, posts a bond</text>
+<path d="M292,284 L855,284" fill="none" stroke="#8a919b" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="312.4" y="241" width="147.2" height="36" rx="4" fill="#fbfaf7"/>
+<text x="386.0" y="254" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">get_best_tip</text>
+<text x="386.0" y="269" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">sets the height floor</text>
+<path d="M480,352 L667,352" fill="none" stroke="#8a919b" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="493.9" y="309" width="160.1" height="36" rx="4" fill="#fbfaf7"/>
+<circle cx="532.2" cy="318" r="9" fill="#e8891c"/>
+<text x="532.2" y="322" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15181d" text-anchor="middle">3</text>
+<text x="574.0" y="322" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">pays BTC</text>
+<text x="574.0" y="337" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">to the seller's address</text>
+<path d="M668,420 L855,420" fill="none" stroke="#8a919b" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#a-open)"/>
+<rect x="691.6" y="377" width="140.8" height="36" rx="4" fill="#fbfaf7"/>
+<text x="762.0" y="390" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">headers</text>
+<text x="762.0" y="405" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">from Writz's relayer</text>
+<path d="M480,488 L298,488" fill="none" stroke="#8a919b" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="322.0" y="445" width="127.9" height="36" rx="4" fill="#fbfaf7"/>
+<circle cx="327.2" cy="454" r="9" fill="#e8891c"/>
+<text x="327.2" y="458" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15181d" text-anchor="middle">4</text>
+<text x="386.0" y="458" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">claim(proof)</text>
+<text x="386.0" y="473" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">anyone can send it</text>
+<path d="M297,556 L855,556" fill="none" stroke="#8a919b" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="302.7" y="513" width="166.6" height="36" rx="4" fill="#fbfaf7"/>
+<text x="386.0" y="526" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">verify_transaction</text>
+<text x="386.0" y="541" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">inclusion, confirmations</text>
+<path d="M856,604 L298,604" fill="none" stroke="#8a919b" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<rect x="720.6" y="577" width="82.8" height="21" rx="4" fill="#fbfaf7"/>
+<text x="762.0" y="590" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">proof valid</text>
+<path d="M297,668 L479,668" fill="none" stroke="#e8891c" stroke-width="1.8" marker-end="url(#a-acc)"/>
+<rect x="322.0" y="625" width="127.9" height="36" rx="4" fill="#fbfaf7"/>
+<circle cx="334.6" cy="634" r="9" fill="#e8891c"/>
+<text x="334.6" y="638" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15181d" text-anchor="middle">5</text>
+<text x="386.0" y="638" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">USDC + bond</text>
+<text x="386.0" y="653" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">minus the 0.3% fee</text>
+<rect x="24" y="560" width="240" height="96" rx="8" fill="#fbfaf7" stroke="#e6e1d6"/>
+<text x="38" y="580" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#6a717b" text-anchor="start" letter-spacing="0.08em">THE ESCROW ALSO CHECKS</text>
+<circle cx="42" cy="594" r="2.5" fill="#e8891c"/>
+<text x="52" y="598" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#15181d" text-anchor="start">paid to the seller's script</text>
+<circle cx="42" cy="610" r="2.5" fill="#e8891c"/>
+<text x="52" y="614" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#15181d" text-anchor="start">at least the sats due</text>
+<circle cx="42" cy="626" r="2.5" fill="#e8891c"/>
+<text x="52" y="630" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#15181d" text-anchor="start">mined above the height floor</text>
+<circle cx="42" cy="642" r="2.5" fill="#e8891c"/>
+<text x="52" y="646" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#15181d" text-anchor="start">txid never used before</text>
+<path d="M264,608 L286,608" fill="none" stroke="#8a919b" stroke-width="1.3" stroke-dasharray="5 4"/>
+<rect x="40" y="700" width="300" height="88" rx="6" fill="#f3f0e9" fill-opacity="0.6" stroke="#c9c4b8"/>
+<rect x="40" y="700" width="40" height="18" rx="3" fill="#fbfaf7" stroke="#c9c4b8"/>
+<text x="60" y="713" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#6a717b" text-anchor="middle" letter-spacing="0.1em">OPT</text>
+<text x="90" y="713" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#545b65" text-anchor="start">[window lapses unpaid]</text>
+<path d="M292,772 L105,772" fill="none" stroke="#8a919b" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<rect x="132.0" y="729" width="131.9" height="36" rx="4" fill="#fbfaf7" stroke="#e6e1d6"/>
+<text x="198.0" y="742" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#15181d" text-anchor="middle">expire</text>
+<text x="198.0" y="757" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">bond to the seller</text>
+<rect x="24" y="28" width="160" height="60" rx="8" fill="#fbfaf7"/>
+<rect x="24" y="28" width="160" height="60" rx="8" fill="#ffffff" stroke="#8a919b" stroke-width="1"/>
+<text x="104.0" y="56.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="middle">Seller</text>
+<text x="104.0" y="73.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">locks USDC</text>
+<rect x="212" y="28" width="160" height="60" rx="8" fill="#fbfaf7"/>
+<rect x="212" y="28" width="160" height="60" rx="8" fill="#fdf1e1" stroke="#e8891c" stroke-width="1.6"/>
+<text x="292.0" y="56.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="middle">BitGate escrow</text>
+<text x="292.0" y="73.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#9a5205" text-anchor="middle">Soroban contract</text>
+<rect x="400" y="28" width="160" height="60" rx="8" fill="#fbfaf7"/>
+<rect x="400" y="28" width="160" height="60" rx="8" fill="#ffffff" stroke="#8a919b" stroke-width="1"/>
+<text x="480.0" y="56.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="middle">Buyer</text>
+<text x="480.0" y="73.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">pays BTC</text>
+<rect x="588" y="28" width="160" height="60" rx="8" fill="#fbfaf7"/>
+<rect x="588" y="28" width="160" height="60" rx="8" fill="#f3f0e9" stroke="#c9c4b8" stroke-width="1"/>
+<text x="668.0" y="56.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="middle">Bitcoin signet</text>
+<text x="668.0" y="73.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">blocks</text>
+<rect x="776" y="28" width="160" height="60" rx="8" fill="#fbfaf7"/>
+<rect x="776" y="28" width="160" height="60" rx="8" fill="#f3f0e9" stroke="#c9c4b8" stroke-width="1"/>
+<text x="856.0" y="56.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="650" fill="#15181d" text-anchor="middle">Writz light client</text>
+<text x="856.0" y="73.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#545b65" text-anchor="middle">bitcoin-spv</text>
 </svg>
