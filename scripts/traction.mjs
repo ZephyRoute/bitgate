@@ -16,10 +16,13 @@ const ESCROW = process.env.BITGATE_ESCROW ?? "CDKVJOISYM4BWV2UQKNPBZJBPK7DX3GMK2
 const SECRETS = join(dirname(fileURLToPath(import.meta.url)), "..", ".secrets");
 const since = Math.floor(new Date(process.argv[2] ?? "2026-11-06T00:00:00Z").getTime() / 1000);
 
-// Team accounts outside .secrets: the escrow admin, the ideathon demo seller,
-// and the guest account used to test guest mode on 2026-11-07.
+// Team accounts outside .secrets: the escrow admin and treasury (before and after
+// the 2026-12-08 rotation), the ideathon demo seller, and the guest account used
+// to test guest mode on 2026-11-07.
 const INTERNAL = new Map([
-  ["GA6ESNWRL75LR3WXVJMBZ5UT7PRO6PZOCXEAYWXZLXG7E6IXRY3EHCEE", "admin"],
+  ["GA6ESNWRL75LR3WXVJMBZ5UT7PRO6PZOCXEAYWXZLXG7E6IXRY3EHCEE", "former admin"],
+  ["GCSZYPSRAIWI4ND5RC3PEGJM57Y2RNYCYD6VNLLT7W6A5MKKQP6N5YU6", "admin"],
+  ["GBREEJVO4EY2STI6L3YLM755WMOPDBBE3O5APKNENZJ5S4V3UXSFCVCP", "treasury"],
   ["GD45EESY5H3I42UD67ONPFISTUTJGNS3TRFVC7WJCEALQIEO46FFQR5A", "demo seller"],
   ["GAJN5DN7GMI4AGAIVXIYXMGVUOIZX4MTEW4PTJQYHFPK7AU3D6LF22G3", "guest-mode test"],
 ]);
