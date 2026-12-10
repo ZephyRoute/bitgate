@@ -9,10 +9,10 @@
 //
 // Signet coins have no value. Never put a mainnet key here.
 
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Account, Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import * as bitcoin from "bitcoinjs-lib";
 import { ECPairFactory } from "ecpair";
 import * as ecc from "tiny-secp256k1";
@@ -23,6 +23,7 @@ const ESPLORAS = process.env.ESPLORA
   ? [process.env.ESPLORA]
   : ["https://mempool.space/signet/api", "https://blockstream.info/signet/api"];
 const ESCROW = process.env.BITGATE_ESCROW ?? "CDKVJOISYM4BWV2UQKNPBZJBPK7DX3GMK2RPZNYW2LUG7GMPNEH42TVT";
+const SOROBAN_RPC = "https://soroban-testnet.stellar.org";
 const WALLETS = join(dirname(fileURLToPath(import.meta.url)), "..", ".secrets", "wallets");
 const DUST = 546n;
 
@@ -99,13 +100,17 @@ export async function send(wallet, to, sats, feeRate = 2, broadcast = true, coin
   return { txid, hex };
 }
 
-function readEscrow(fn, arg, id) {
-  const out = execFileSync(
-    "stellar",
-    ["contract", "invoke", "--id", ESCROW, "--source-account", "bitgate-admin", "--network", "testnet", "--send=no", "--", fn, arg, String(id)],
-    { encoding: "utf8" },
-  );
-  return JSON.parse(out);
+// Read only: simulates the call from a throwaway account, so it needs no
+// Stellar CLI identity and no key.
+async function readEscrow(fn, id) {
+  const reader = new Account(Keypair.random().publicKey(), "0");
+  const tx = new TransactionBuilder(reader, { fee: "100", networkPassphrase: Networks.TESTNET })
+    .addOperation(new Contract(ESCROW).call(fn, nativeToScVal(BigInt(id), { type: "u64" })))
+    .setTimeout(30)
+    .build();
+  const sim = await new rpc.Server(SOROBAN_RPC).simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(`${fn}(${id}): ${sim.error.split("\n")[0]}`);
+  return scValToNative(sim.result.retval);
 }
 
 async function main() {
@@ -138,10 +143,11 @@ async function main() {
       break;
     }
     case "pay-trade": {
-      const trade = readEscrow("get_trade", "--trade_id", rest[0]);
-      if (trade.status !== "Pending") throw new Error(`Trade ${rest[0]} is ${trade.status}`);
-      const offer = readEscrow("get_offer", "--offer_id", trade.offer_id);
-      const to = bitcoin.address.fromOutputScript(Buffer.from(offer.btc_script_pubkey, "hex"), NETWORK);
+      const trade = await readEscrow("get_trade", rest[0]);
+      const status = trade.status[0];
+      if (status !== "Pending") throw new Error(`Trade ${rest[0]} is ${status}`);
+      const offer = await readEscrow("get_offer", trade.offer_id);
+      const to = bitcoin.address.fromOutputScript(Buffer.from(offer.btc_script_pubkey), NETWORK);
       const { txid } = await send(load(name), to, trade.sats_due);
       console.log(`Paid ${trade.sats_due} sats to ${to} for trade ${rest[0]}`);
       console.log(`${txid}\nhttps://mempool.space/signet/tx/${txid}`);
