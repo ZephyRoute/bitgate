@@ -175,10 +175,10 @@ npm run dev
 Settle a trade from the command line with the Writz relayer's proof:
 
 ```bash
-scripts/claim.sh <trade_id> <btc_txid> [stellar_identity]
+scripts/claim.sh <trade_id> <btc_txid> <stellar_identity>
 ```
 
-`stellar_identity` is the Stellar CLI identity that sends the transaction (any funded account: `claim` needs no signature from the buyer). It defaults to `bitgate-admin`, the team's own identity, so pass yours.
+`stellar_identity` is the Stellar CLI identity that sends the transaction and pays its fee. Any funded account works, because `claim` needs no signature from the buyer. It is required, so the script never falls back to an admin key.
 
 Check the published app and the escrow (read only, no keys):
 
