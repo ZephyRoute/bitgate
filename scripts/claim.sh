@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # Settles a BitGate trade from the command line.
 #
-#   scripts/claim.sh <trade_id> <btc_txid> [stellar_source_account]
+#   scripts/claim.sh <trade_id> <btc_txid> <stellar_source_account>
 #
 # Fetches the SPV proof for <btc_txid> (display order, as on mempool.space)
 # from the Writz relayer and submits it to BitGate's `claim`. Anyone may
-# submit: the USDC always goes to the trade's taker.
+# submit: the USDC always goes to the trade's taker. The source account only
+# pays the transaction fee, so use any funded account, never an admin key.
 set -euo pipefail
+
+if [ "$#" -ne 3 ]; then
+  echo "usage: scripts/claim.sh <trade_id> <btc_txid> <stellar_source_account>" >&2
+  echo "The source account only pays the fee: any funded Stellar CLI identity works." >&2
+  exit 2
+fi
 
 ESCROW="${BITGATE_ESCROW:-CDKVJOISYM4BWV2UQKNPBZJBPK7DX3GMK2RPZNYW2LUG7GMPNEH42TVT}"
 RELAYER="${WRITZ_RELAYER:-https://api.testnet.writz.xyz}"
 TRADE_ID="$1"
 TXID="$2"
-SOURCE="${3:-bitgate-admin}"
+SOURCE="$3"
 
 # The offer's confirmation requirement, so the relayer checks the same depth.
 CONF=$(stellar contract invoke --id "$ESCROW" --source-account "$SOURCE" --network testnet --send=no -- \
