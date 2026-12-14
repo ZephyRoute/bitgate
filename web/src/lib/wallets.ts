@@ -67,9 +67,10 @@ function kit(): Promise<Kit> {
  * was never shown to the user by this app, so it is not sent.
  */
 export function assertSameTransaction(asked: { hash(): Uint8Array }, signed: { hash(): Uint8Array }): void {
-  const [a, b] = [asked.hash(), signed.hash()];
-  if (a.length !== b.length || a.some((byte, i) => byte !== b[i])) throw new Error("WalletChangedTransaction");
+  if (!sameBytes(asked.hash(), signed.hash())) throw new Error("WalletChangedTransaction");
 }
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, i) => byte === b[i]);
 
 /**
  * A wallet set to another network signs a different hash. Some wallets cannot be told which network to
@@ -78,9 +79,9 @@ export function assertSameTransaction(asked: { hash(): Uint8Array }, signed: { h
  */
 export function assertSignedForOurNetwork(signed: Transaction | FeeBumpTransaction, source: string): void {
   const key = Keypair.fromPublicKey(source);
-  const hint = key.signatureHint().toString();
-  const own = signed.signatures.filter((s) => s.hint().toString() === hint);
-  if (own.length > 0 && !own.some((s) => key.verify(signed.hash(), s.signature()))) throw new Error("WrongNetwork");
+  const hint = key.signatureHint();
+  const own = signed.signatures.filter((s) => sameBytes(s.hint.toBytes(), hint));
+  if (own.length > 0 && !own.some((s) => key.verify(signed.hash(), s.signature))) throw new Error("WrongNetwork");
 }
 
 /** The kit rejects with plain `{ code, message }` objects; turn them into errors. */
