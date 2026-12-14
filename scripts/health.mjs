@@ -84,13 +84,13 @@ async function ttl() {
   const instance = new Contract(ESCROW).getFootprint();
   const found = (await server.getLedgerEntries(instance)).entries[0];
   if (!found) return ["contract instance is missing or archived"];
-  const hash = found.val.contractData().val().instance().executable().wasmHash();
+  const hash = found.val.contractData.val.instance.executable.wasmHash;
   const data = (kind, id) =>
     xdr.LedgerKey.contractData(
       new xdr.LedgerKeyContractData({
         contract: new Address(ESCROW).toScAddress(),
         key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(kind), u64(id)]),
-        durability: xdr.ContractDataDurability.persistent(),
+        durability: xdr.ContractDataDurability.persistent,
       }),
     );
   const keys = [
