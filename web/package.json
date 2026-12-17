@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",
-    "@scure/btc-signer": "2.4.1",
+    "@scure/btc-signer": "2.5.0",
     "@stellar/stellar-sdk": "17.5.0",
     "bech32": "2.0.0",
     "qrcode": "1.5.4",
