@@ -1,4 +1,4 @@
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { TEST_NETWORK, p2wpkh, selectUTXO } from "@scure/btc-signer";
 import { pubECDSA, randomPrivateKeyBytes } from "@scure/btc-signer/utils.js";
 import { CONFIG } from "../config";
@@ -18,6 +18,16 @@ const MODE_KEY = "bitgate.wallet.mode";
 
 /** Fee rate for guest payments, in sat/vB. Signet blocks are rarely full. */
 const FEE_RATE = 2n;
+
+/**
+ * The keys below are kept unencrypted in localStorage, which is only acceptable while they
+ * hold test funds. A build pointed at any other network refuses to create or read them.
+ */
+const onTestnet = () => CONFIG.networkPassphrase === Networks.TESTNET;
+
+function assertTestnet(): void {
+  if (!onTestnet()) throw new Error("GuestTestnetOnly");
+}
 
 function load(key: string): string | null {
   try {
@@ -43,6 +53,7 @@ let memorySignet: string | null = null;
 
 /** The guest Stellar account, creating it on first use. */
 export function ensureGuestStellar(): string {
+  assertTestnet();
   let secret = load(STELLAR_KEY) ?? memoryStellar;
   if (!secret) {
     secret = Keypair.random().secret();
@@ -54,6 +65,7 @@ export function ensureGuestStellar(): string {
 
 /** The guest keypair, only if `address` is the guest account. */
 export function guestSigner(address: string): Keypair | null {
+  if (!onTestnet()) return null;
   const secret = load(STELLAR_KEY) ?? memoryStellar;
   if (!secret) return null;
   const kp = Keypair.fromSecret(secret);
@@ -77,6 +89,7 @@ export function saveWalletMode(mode: WalletMode | null): void {
 // ── Bitcoin signet ──────────────────────────────────────────────────────────
 
 function signetKey(): Uint8Array {
+  assertTestnet();
   let keyHex = load(SIGNET_KEY) ?? memorySignet;
   if (!keyHex) {
     keyHex = bytesToHex(randomPrivateKeyBytes());
@@ -108,6 +121,7 @@ interface ReceiveKeys {
 let memoryReceive: ReceiveKeys = { pending: null, used: [] };
 
 function receiveKeys(): ReceiveKeys {
+  assertTestnet();
   try {
     const raw = load(RECEIVE_KEY);
     if (raw) memoryReceive = JSON.parse(raw) as ReceiveKeys;

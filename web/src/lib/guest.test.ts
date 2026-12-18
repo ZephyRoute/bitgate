@@ -189,3 +189,24 @@ describe("saved wallet mode", () => {
     expect(savedWalletMode()).toBeNull();
   });
 });
+
+describe("guest keys outside testnet", () => {
+  it("refuses to create or read keys when the build points at another network", async () => {
+    vi.resetModules();
+    const { Networks } = await import("@stellar/stellar-sdk");
+    const real = await vi.importActual<typeof import("../config")>("../config");
+    vi.doMock("../config", () => ({ CONFIG: { ...real.CONFIG, networkPassphrase: Networks.PUBLIC } }));
+    const set = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: set, removeItem: vi.fn() });
+    const guest = await import("./guest");
+    expect(() => guest.ensureGuestStellar()).toThrow("GuestTestnetOnly");
+    expect(() => guest.guestBtcAddress()).toThrow("GuestTestnetOnly");
+    expect(set).not.toHaveBeenCalled();
+    // Wallet users on such a build are not affected: no guest signer, no crash reading the mode.
+    expect(guest.guestSigner(Keypair.random().publicKey())).toBeNull();
+    expect(guest.savedWalletMode()).toBeNull();
+    vi.doUnmock("../config");
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+});

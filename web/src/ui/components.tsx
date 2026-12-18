@@ -110,7 +110,25 @@ const ERROR_TEXT: Record<string, [string, string]> = {
     "Tu wallet está en otra red. Cámbiala a Testnet y vuelve a conectar.",
     "Your wallet is on another network. Switch it to Testnet and connect again.",
   ],
+  InvalidTxid: [
+    "Ese txid no es válido: son 64 caracteres hexadecimales (0 a 9 y a a f).",
+    "That txid is not valid: it is 64 hexadecimal characters (0 to 9 and a to f).",
+  ],
+  GuestTestnetOnly: [
+    "El modo de prueba sin wallet solo funciona en testnet.",
+    "Trying without a wallet only works on testnet.",
+  ],
 };
+
+/** Links leave the app only to https addresses; anything else renders as plain text. */
+export function safeHref(href: string): string | undefined {
+  try {
+    const url = new URL(href);
+    return url.protocol === "https:" ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function errorText(e: unknown, lang: Lang): string {
   const name = e instanceof ContractError ? e.name : e instanceof Error ? e.message : String(e);
@@ -124,7 +142,7 @@ export function errorText(e: unknown, lang: Lang): string {
 
 export function ExtLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer">
+    <a href={safeHref(href)} target="_blank" rel="noreferrer">
       {children}
     </a>
   );

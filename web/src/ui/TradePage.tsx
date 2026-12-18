@@ -1,7 +1,7 @@
 import { chainNow } from "../lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { CONFIG } from "../config";
-import { bip21, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin";
+import { bip21, isTxid, outputValue, reverseHex, scriptToAddress } from "../lib/bitcoin";
 import { addressTxs, txHex, txStatus } from "../lib/esplora";
 import { fmtBtc, fmtSats, fmtToken, shortAddr } from "../lib/format";
 import { manualPaymentProblem, pickPayment, type Payment } from "../lib/payment";
@@ -46,6 +46,7 @@ async function findPayment(address: string, script: string, trade: Trade): Promi
 
 /** A payment the user names by txid, checked the same way. */
 async function paymentFromTxid(txid: string, script: string, trade: Trade): Promise<Payment> {
+  if (!isTxid(txid)) throw new Error("InvalidTxid");
   const [status, hex, owner] = await Promise.all([txStatus(txid), txHex(txid), tradeForTxid(txid)]);
   const sats = outputValue(hex, script);
   if (sats == null) throw new Error("OutputNotFound");
