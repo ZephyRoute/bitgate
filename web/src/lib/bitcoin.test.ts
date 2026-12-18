@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addressToScript,
   bip21,
+  isTxid,
   outputValue,
   reverseHex,
   scriptToAddress,
@@ -91,5 +92,19 @@ describe("proof fallback", () => {
     expect(() =>
       proofFromEsploraData({ confirmed: false }, fixture.merkleProof, fixture.hex),
     ).toThrow("unconfirmed");
+  });
+});
+
+describe("txid check", () => {
+  it("accepts 64 lowercase hex characters", () => {
+    expect(isTxid("95597ae97888266a350eaad3708c472e1b9ffdb4da350ce7a85aabfc09107389")).toBe(true);
+  });
+
+  it("rejects anything that could change the explorer URL", () => {
+    expect(isTxid("")).toBe(false);
+    expect(isTxid("95597ae97888266a350eaad3708c472e1b9ffdb4da350ce7a85aabfc0910738")).toBe(false);
+    expect(isTxid("95597AE97888266A350EAAD3708C472E1B9FFDB4DA350CE7A85AABFC09107389")).toBe(false);
+    expect(isTxid("../address/tb1qzppeq3qql4ezxrq42l04wdf9ykmuyh67urle02")).toBe(false);
+    expect(isTxid("95597ae97888266a350eaad3708c472e1b9ffdb4da350ce7a85aabfc09107389?x")).toBe(false);
   });
 });

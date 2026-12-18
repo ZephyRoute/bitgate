@@ -17,6 +17,9 @@ export function bytesToHex(bytes: Uint8Array): string {
  * Reverses the byte order of a hex string. Explorers show txids and block
  * hashes reversed ("display order"); bitcoin-spv works in internal order.
  */
+/** A Bitcoin txid as the explorers write it: 64 lowercase hex characters. */
+export const isTxid = (s: string): boolean => /^[0-9a-f]{64}$/.test(s);
+
 export function reverseHex(hex: string): string {
   return bytesToHex(hexToBytes(hex).reverse());
 }
