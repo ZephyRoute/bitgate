@@ -114,6 +114,24 @@ const ERROR_TEXT: Record<string, [string, string]> = {
     "Ese txid no es válido: son 64 caracteres hexadecimales (0 a 9 y a a f).",
     "That txid is not valid: it is 64 hexadecimal characters (0 to 9 and a to f).",
   ],
+  XverseMissing: ["No se encontró Xverse en este navegador.", "Xverse was not found in this browser."],
+  XverseRejected: ["Rechazaste la solicitud en Xverse.", "You rejected the request in Xverse."],
+  XverseFailed: [
+    "Xverse no respondió como se esperaba. Ábrela, revisa que esté desbloqueada y vuelve a intentar.",
+    "Xverse did not answer as expected. Open it, check that it is unlocked and try again.",
+  ],
+  XverseNotSignet: [
+    "Xverse sigue en otra red y no se envió nada. Cámbiala a Signet y vuelve a intentar.",
+    "Xverse is still on another network and nothing was sent. Switch it to Signet and try again.",
+  ],
+  XverseNotSegwit: [
+    "Tu dirección de pago en Xverse es de un tipo que el contrato no acepta. Cámbiala a Native SegWit (tb1q…) en Xverse.",
+    "Your Xverse payment address is of a type the contract does not accept. Switch it to Native SegWit (tb1q…) in Xverse.",
+  ],
+  XverseNoTxid: [
+    "Xverse no devolvió el identificador del pago. Revisa el historial de Xverse antes de volver a pagar: puede que ya haya salido.",
+    "Xverse did not return the payment's id. Check your Xverse history before paying again: it may have gone out.",
+  ],
   GuestTestnetOnly: [
     "El modo de prueba sin wallet solo funciona en testnet.",
     "Trying without a wallet only works on testnet.",

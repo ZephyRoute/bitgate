@@ -35,6 +35,7 @@ import {
   errorText,
   type StepState,
 } from "./components";
+import { hasXverse, payFromXverse } from "../lib/xverse";
 import { GuestPay } from "./Guest";
 import { TradeStatusBadge } from "./Market";
 import { useChain, useLang, useNow, usePoll, useWallet } from "./state";
@@ -195,8 +196,24 @@ function Settled({ trade, offer }: { trade: Trade; offer: Offer }) {
   );
 }
 
-/** Payment details for an external signet wallet: QR, amount and address. */
-function ExternalPay({ address, sats, deadline }: { address: string; sats: number; deadline: number }) {
+/**
+ * Payment details for an external signet wallet: QR, amount and address, plus a button for Xverse
+ * when it is installed. `canSend` is false until the address was searched for an earlier payment,
+ * so a reload cannot offer to pay twice.
+ */
+function ExternalPay({
+  address,
+  sats,
+  deadline,
+  canSend,
+  onPaid,
+}: {
+  address: string;
+  sats: number;
+  deadline: number;
+  canSend: boolean;
+  onPaid: (txid: string) => void;
+}) {
   const { t } = useLang();
   return (
     <div className="pay-box">
@@ -212,6 +229,11 @@ function ExternalPay({ address, sats, deadline }: { address: string; sats: numbe
           {t("Envía al menos este monto en una sola salida. Vence en", "Send at least this amount in one output. Due in")}{" "}
           <Countdown deadline={deadline} />.
         </p>
+        {hasXverse() && (
+          <ActionButton disabled={!canSend} onRun={async () => onPaid(await payFromXverse(address, sats))}>
+            {t("Pagar con Xverse", "Pay with Xverse")}
+          </ActionButton>
+        )}
       </div>
     </div>
   );
@@ -248,7 +270,7 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   const [manualTxid, setManualTxid] = useState("");
   const [manual, setManual] = useState<Payment | null>(null);
   const [manualError, setManualError] = useState<string | null>(null);
-  const onGuestPaid = useCallback(
+  const onPaid = useCallback(
     (txid: string) => setManual({ txid, sats: trade.satsDue, height: null }),
     [trade.satsDue],
   );
@@ -264,6 +286,16 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
   // A payment the address scan found is one the escrow would accept, so it wins over a payment
   // named by hand or remembered from the guest wallet, which may never have reached the network.
   const payment = detected.data ?? manual ?? null;
+
+  const externalPay = (to: string) => (
+    <ExternalPay
+      address={to}
+      sats={trade.satsDue}
+      deadline={trade.deadline}
+      canSend={detected.data !== undefined}
+      onPaid={onPaid}
+    />
+  );
 
   // Confirmations as the Writz light client counts them, not the explorer.
   const confirmations =
@@ -410,22 +442,20 @@ function Tracker({ trade, offer, onChange }: { trade: Trade; offer: Offer; onCha
               to={payAddress}
               sats={trade.satsDue}
               tradeId={trade.id}
-              onPaid={onGuestPaid}
+              onPaid={onPaid}
             />
           )}
           {!payment && payAddress && !expired && guestTaker && (
             <details className="alt-pay">
               <summary>{t("¿Tienes tu propia wallet signet? Paga con QR", "Have your own signet wallet? Pay by QR")}</summary>
-              <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
+              {externalPay(payAddress)}
             </details>
           )}
-          {!payment && payAddress && !expired && role === "buyer" && !guestTaker && (
-            <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
-          )}
+          {!payment && payAddress && !expired && role === "buyer" && !guestTaker && externalPay(payAddress)}
           {!payment && payAddress && !expired && role === "unknown" && (
             <details className="alt-pay">
               <summary>{t("Soy quien reservó este trade: ver cómo pagar", "I reserved this trade: show how to pay")}</summary>
-              <ExternalPay address={payAddress} sats={trade.satsDue} deadline={trade.deadline} />
+              {externalPay(payAddress)}
             </details>
           )}
           {!payment && !expired && (role === "buyer" || role === "unknown") && (
