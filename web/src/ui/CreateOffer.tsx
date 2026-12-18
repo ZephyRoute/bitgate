@@ -3,6 +3,7 @@ import { addressToScript } from "../lib/bitcoin";
 import { fmtSats, fmtToken, fmtUsd, parseToken, satsPerTokenFor, usdPerBtc } from "../lib/format";
 import { commitGuestReceive, guestReceiveAddress } from "../lib/guest";
 import { allOffers, createOffer, type Offer } from "../lib/stellar";
+import { hasXverse, xverseAddress } from "../lib/xverse";
 import { ActionButton, Notice, VsMarket } from "./components";
 import { ReadyGate } from "./Onboarding";
 import { offerState } from "../lib/offerState";
@@ -134,6 +135,11 @@ export function CreateOffer() {
             )}
           </span>
         </label>
+        {hasXverse() && (
+          <ActionButton kind="secondary" onRun={async () => setBtcAddress(await xverseAddress())}>
+            {t("Usar mi dirección de Xverse", "Use my Xverse address")}
+          </ActionButton>
+        )}
 
         <div className="field-row">
           <label className="field">
