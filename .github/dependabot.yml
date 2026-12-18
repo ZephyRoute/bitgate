@@ -1,15 +1,19 @@
 version: 2
 updates:
+  # web and scripts share dependencies such as @stellar/stellar-sdk, so they are updated together.
+  # Minor and patch bumps arrive as one weekly PR; major bumps keep their own PR for review.
   - package-ecosystem: npm
-    directory: /web
+    directories:
+      - /web
+      - /scripts
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-  - package-ecosystem: npm
-    directory: /scripts
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: cargo
     directory: /
     schedule:
@@ -19,3 +23,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"
